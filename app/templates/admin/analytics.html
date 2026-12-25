@@ -92,20 +92,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // Projects Completion Chart
     const ctxProjects = document.getElementById('adminProjectsChart');
     if (ctxProjects) {
+        const rawProjLabels = {{ (project_chart_labels | default(['Krishi-Drishti', 'Kavach', 'Jal-Drishti', 'Urja-Net', 'Swasthya-AI'])) | tojson | safe }};
+        const shortProjLabels = rawProjLabels.map(l => (typeof ChartsHelper !== 'undefined' && ChartsHelper.extractShortProjectLabel) ? ChartsHelper.extractShortProjectLabel(l) : l);
         new Chart(ctxProjects, {
             type: 'bar',
             data: {
-                labels: [
-                    ['Krishi-Drishti', '(Crop AI)'],
-                    ['Kavach Telemetry', '(Highway)'],
-                    ['Jal-Drishti', '(Water Drone)'],
-                    ['Urja-Net', '(Microgrid)'],
-                    ['Swasthya-AI', '(Diagnostic)']
-                ],
+                labels: shortProjLabels,
                 datasets: [{
                     label: 'Milestone Completion %',
-                    data: [100, 75, 50, 25, 50],
-                    backgroundColor: ['#6366f1', '#a855f7', '#06b6d4', '#10b981', '#f59e0b'],
+                    data: {{ (project_chart_progress | default([100, 75, 50, 25, 50])) | tojson | safe }},
+                    backgroundColor: ['#6366f1', '#a855f7', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'],
                     borderRadius: 8
                 }]
             },
@@ -134,13 +130,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 },
                 plugins: {
+                    pmsLabels: { suffix: '%' },
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
                             title: function(items) {
                                 if (!items.length) return '';
-                                const raw = items[0].label;
-                                return Array.isArray(raw) ? raw.join(' ') : raw;
+                                return rawProjLabels[items[0].dataIndex] || items[0].label;
                             }
                         }
                     }
@@ -155,20 +151,25 @@ document.addEventListener('DOMContentLoaded', function() {
         new Chart(ctxDepts, {
             type: 'doughnut',
             data: {
-                labels: ['Computer Science (CSE)', 'Information Tech (IT)', 'Electronics & Robotics (ECE)'],
+                labels: {{ (dept_chart_labels | default(['CSE (2)', 'IT (2)', 'ECE (1)'])) | tojson | safe }},
                 datasets: [{
-                    data: [2, 2, 1],
-                    backgroundColor: ['#6366f1', '#a855f7', '#10b981'],
+                    data: {{ (dept_chart_counts | default([2, 2, 1])) | tojson | safe }},
+                    backgroundColor: ['#6366f1', '#a855f7', '#10b981', '#f59e0b', '#06b6d4'],
                     borderWidth: 0
                 }]
             },
             options: { 
                 responsive: true,
                 maintainAspectRatio: false,
+                cutout: '68%',
                 plugins: {
+                    pmsLabels: {
+                        centerTitle: '{{ projects | length }}',
+                        centerSubtitle: 'Projects'
+                    },
                     legend: { 
                         position: 'bottom',
-                        labels: { color: textColor }
+                        labels: { color: textColor, usePointStyle: true, padding: 14 }
                     }
                 }
             }

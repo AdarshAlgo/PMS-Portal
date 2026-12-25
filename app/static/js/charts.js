@@ -31,40 +31,62 @@ function getChartThemeColors() {
 }
 
 /**
- * Utility: Split long label strings into multi-line arrays to prevent slanting
- * When maxRotation: 0 is set, Chart.js neatly stacks array items vertically.
+ * Utility: Extract concise display name for project bar charts so long academic titles never overlap
  */
-function wrapLabel(label, maxChars = 15) {
+function extractShortProjectLabel(label) {
     if (!label) return '';
     if (Array.isArray(label)) return label;
-    
-    // Check if label contains parentheses or colons for natural split points
+    const parenMatch = label.match(/\(([^)]+)\)\s*$/);
+    if (parenMatch && parenMatch[1].trim().length <= 18) {
+        return wrapLabel(parenMatch[1].trim(), 13);
+    }
+    const base = label.split(':')[0].trim();
+    return wrapLabel(base, 13);
+}
+
+/**
+ * Utility: Split long label strings into multi-line arrays to prevent slanting or overlap
+ * When maxRotation: 0 is set, Chart.js neatly stacks array items vertically.
+ */
+function wrapLabel(label, maxChars = 14) {
+    if (!label) return '';
+    if (Array.isArray(label)) return label;
+
+    const wrapWords = (text) => {
+        if (!text) return [];
+        if (text.length <= maxChars) return [text];
+        const words = text.split(/\s+/);
+        const out = [];
+        let line = '';
+        words.forEach(w => {
+            if ((line + ' ' + w).trim().length <= maxChars) {
+                line = (line + ' ' + w).trim();
+            } else {
+                if (line) out.push(line);
+                line = w;
+            }
+        });
+        if (line) out.push(line);
+        return out;
+    };
+
     if (label.includes('(') && label.includes(')')) {
-        const parts = label.split('(');
-        return [parts[0].trim(), '(' + parts[1]];
+        const idx = label.indexOf('(');
+        const head = label.slice(0, idx).trim();
+        const tail = label.slice(idx).trim();
+        const lines = [...wrapWords(head), ...wrapWords(tail)];
+        return lines.length > 1 ? lines : (lines[0] || label);
     }
     if (label.includes(':')) {
-        const parts = label.split(':');
-        return [parts[0].trim(), parts.slice(1).join(':').trim()];
+        const idx = label.indexOf(':');
+        const head = label.slice(0, idx).trim();
+        const tail = label.slice(idx + 1).trim();
+        const lines = [...wrapWords(head), ...wrapWords(tail)];
+        return lines.length > 1 ? lines : (lines[0] || label);
     }
 
-    if (label.length <= maxChars) return label;
-
-    const words = label.split(' ');
-    const lines = [];
-    let currentLine = '';
-
-    words.forEach(word => {
-        if ((currentLine + ' ' + word).trim().length <= maxChars) {
-            currentLine = (currentLine + ' ' + word).trim();
-        } else {
-            if (currentLine) lines.push(currentLine);
-            currentLine = word;
-        }
-    });
-    if (currentLine) lines.push(currentLine);
-
-    return lines.length > 0 ? lines : label;
+    const lines = wrapWords(label);
+    return lines.length > 1 ? lines : (lines[0] || label);
 }
 
 // Global Chart.js Defaults
@@ -77,10 +99,12 @@ if (typeof Chart !== 'undefined') {
     Chart.defaults.color = '#64748b';
 
     // Global layout & element curves
+    Chart.defaults.layout = Chart.defaults.layout || {};
+    Chart.defaults.layout.padding = { top: 20, right: 6, bottom: 2, left: 4 };
     Chart.defaults.elements.bar.borderRadius = 8;
     Chart.defaults.elements.bar.borderSkipped = false;
     Chart.defaults.elements.line.tension = 0.35;
-    Chart.defaults.elements.point.radius = 3;
+    Chart.defaults.elements.point.radius = 4;
     Chart.defaults.elements.point.hoverRadius = 6;
 
     // Strict horizontal x-axis orientation (no slanting)
@@ -110,6 +134,171 @@ if (typeof Chart !== 'undefined') {
             return Array.isArray(raw) ? raw.join(' ') : raw;
         }
     };
+
+    // Custom zero-dependency Data Labels & Donut Center KPI Plugin
+    const pmsDataLabelsPlugin = {
+        id: 'pmsDataLabels',
+        afterDatasetsDraw(chart) {
+            const cfg = chart.options?.plugins?.pmsLabels;
+            if (cfg === false) return;
+
+            const opts = (typeof cfg === 'object' && cfg !== null) ? cfg : {};
+            const { ctx, data } = chart;
+            const type = chart.config.type;
+            const colors = getChartThemeColors();
+            const isStacked = Boolean(chart.options?.scales?.x?.stacked || chart.options?.scales?.y?.stacked);
+
+            ctx.save();
+
+            if (type === 'bar') {
+                const yScale = chart.scales?.y;
+                const autoPercent = Boolean(
+                    opts.suffix === '%' ||
+                    (data.datasets || []).some(ds => (ds.label || '').includes('%')) ||
+                    (yScale?.options?.max === 100)
+                );
+                const suffix = opts.suffix !== undefined ? opts.suffix : (autoPercent ? '%' : '');
+
+                data.datasets.forEach((dataset, dsIndex) => {
+                    const meta = chart.getDatasetMeta(dsIndex);
+                    if (!meta || meta.hidden) return;
+
+                    meta.data.forEach((bar, i) => {
+                        const rawVal = dataset.data[i];
+                        if (rawVal === null || rawVal === undefined) return;
+                        const num = Number(rawVal);
+                        if (Number.isNaN(num)) return;
+
+                        const labelStr = (Number.isInteger(num) ? num : num.toFixed(1)) + suffix;
+                        ctx.font = "700 10.5px 'Plus Jakarta Sans', 'Inter', sans-serif";
+                        ctx.textAlign = 'center';
+
+                        if (isStacked) {
+                            if (num === 0) return;
+                            const segH = Math.abs(bar.base - bar.y);
+                            if (segH < 16) return;
+                            const midY = (bar.base + bar.y) / 2;
+                            ctx.textBaseline = 'middle';
+                            const isMutedBg = String(dataset.backgroundColor || '').includes('334155') ||
+                                String(dataset.backgroundColor || '').includes('e2e8f0') ||
+                                String(dataset.backgroundColor || '').includes('cbd5e1');
+                            ctx.fillStyle = isMutedBg ? (colors.isDark ? '#e2e8f0' : '#1e293b') : '#ffffff';
+                            ctx.fillText(labelStr, bar.x, midY);
+                        } else {
+                            ctx.textBaseline = 'bottom';
+                            ctx.fillStyle = colors.titleColor;
+                            const drawY = Math.max(bar.y - 4, 13);
+                            ctx.fillText(labelStr, bar.x, drawY);
+                        }
+                    });
+                });
+            } else if (type === 'line') {
+                data.datasets.forEach((dataset, dsIndex) => {
+                    if (dataset.borderDash && dataset.borderDash.length && opts.showDashed !== true) return;
+                    const meta = chart.getDatasetMeta(dsIndex);
+                    if (!meta || meta.hidden) return;
+                    meta.data.forEach((pt, i) => {
+                        const rawVal = dataset.data[i];
+                        if (rawVal === null || rawVal === undefined) return;
+                        ctx.font = "700 10.5px 'Plus Jakarta Sans', 'Inter', sans-serif";
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'bottom';
+                        ctx.fillStyle = colors.titleColor;
+                        ctx.fillText(String(rawVal) + (opts.suffix || ''), pt.x, Math.max(pt.y - 7, 12));
+                    });
+                });
+            } else if (type === 'doughnut' || type === 'pie') {
+                const meta = chart.getDatasetMeta(0);
+                if (meta && !meta.hidden && meta.data.length) {
+                    const dsData = data.datasets[0]?.data || [];
+                    const skipSet = new Set(opts.skipSliceLabelFor || []);
+                    const total = dsData.reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+                    if (!opts.hideSliceLabels) {
+                        meta.data.forEach((arc, i) => {
+                            const lbl = String((data.labels && data.labels[i]) || '');
+                            if (skipSet.has(lbl)) return;
+                            const val = Number(dsData[i]) || 0;
+                            if (val <= 0) return;
+                            const span = arc.endAngle - arc.startAngle;
+                            const ringWidth = arc.outerRadius - arc.innerRadius;
+                            if (span < 0.36 || ringWidth < 20) return;
+                            const midAngle = (arc.startAngle + arc.endAngle) / 2;
+                            const r = (arc.innerRadius + arc.outerRadius) / 2;
+                            const x = arc.x + Math.cos(midAngle) * r;
+                            const y = arc.y + Math.sin(midAngle) * r;
+
+                            ctx.font = "800 11px 'Plus Jakarta Sans', 'Inter', sans-serif";
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillStyle = '#ffffff';
+                            const txt = opts.showPercentOnSlices && total > 0
+                                ? `${Math.round((val / total) * 100)}%`
+                                : (Number.isInteger(val) ? String(val) : val.toFixed(1)) + (opts.suffix || '');
+                            ctx.fillText(txt, x, y);
+                        });
+                    }
+
+                    // Center KPI inside hollow doughnut hole
+                    if (type === 'doughnut' && meta.data[0].innerRadius >= 28) {
+                        const cx = meta.data[0].x;
+                        const cy = meta.data[0].y;
+                        const cTitle = opts.centerTitle !== undefined
+                            ? opts.centerTitle
+                            : (Number.isInteger(total) ? String(total) : total.toFixed(1)) + (opts.suffix || '');
+                        const cSub = opts.centerSubtitle !== undefined ? opts.centerSubtitle : 'Total';
+
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.font = "900 19px 'Plus Jakarta Sans', 'Inter', sans-serif";
+                        ctx.fillStyle = colors.titleColor;
+                        ctx.fillText(cTitle, cx, cSub ? cy - 7 : cy);
+
+                        if (cSub) {
+                            ctx.font = "700 9.5px 'Plus Jakarta Sans', 'Inter', sans-serif";
+                            ctx.fillStyle = colors.textColor;
+                            ctx.fillText(cSub.toUpperCase(), cx, cy + 12);
+                        }
+                    }
+                }
+            }
+
+            ctx.restore();
+        }
+    };
+
+    Chart.register(pmsDataLabelsPlugin);
+}
+
+/**
+ * Re-apply Light / Dark theme colors on all active Chart.js instances immediately
+ */
+function refreshAllChartsTheme() {
+    if (typeof Chart === 'undefined' || !Chart.instances) return;
+    const colors = getChartThemeColors();
+    Object.values(Chart.instances).forEach(chart => {
+        if (!chart) return;
+        const scales = chart.options?.scales || {};
+        ['x', 'y'].forEach(axis => {
+            if (scales[axis]) {
+                if (scales[axis].ticks) scales[axis].ticks.color = colors.textColor;
+                if (scales[axis].grid) scales[axis].grid.color = colors.gridColor;
+                if (scales[axis].title) scales[axis].title.color = colors.textColor;
+            }
+        });
+        if (chart.options?.plugins?.legend?.labels) {
+            chart.options.plugins.legend.labels.color = colors.textColor;
+        }
+        (chart.data?.datasets || []).forEach(ds => {
+            if (ds.label === 'In Review / Pending') {
+                ds.backgroundColor = colors.isDark ? '#334155' : '#e2e8f0';
+            }
+            if (Array.isArray(ds.backgroundColor) && chart.data?.labels?.[1] === 'Remaining') {
+                ds.backgroundColor[1] = colors.isDark ? '#334155' : '#f1f5f9';
+            }
+        });
+        chart.update('none');
+    });
 }
 
 /**
@@ -256,6 +445,8 @@ function initDepartmentChart(canvasId, data) {
 // Global hook for page-specific initialization
 window.ChartsHelper = {
     wrapLabel,
+    extractShortProjectLabel,
+    refreshAllChartsTheme,
     getChartThemeColors,
     initProgressChart,
     initBurndownChart,

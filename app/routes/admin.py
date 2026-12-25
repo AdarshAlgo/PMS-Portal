@@ -70,9 +70,31 @@ def dashboard():
 
     # At-risk teams count (<50% progress)
     at_risk_count = 0
+    dept_counts_map = {}
     for p in all_projects:
         if calculate_project_progress(p.id) < 50:
             at_risk_count += 1
+        dept_label = None
+        if p.team and p.team.department:
+            dept_label = f"{p.team.department.name} ({p.team.department.code})"
+        else:
+            dept_label = p.domain or 'Other'
+        dept_counts_map[dept_label] = dept_counts_map.get(dept_label, 0) + 1
+
+    dept_chart_labels = [f"{k} ({v})" for k, v in dept_counts_map.items()] or ['No Projects (0)']
+    dept_chart_counts = list(dept_counts_map.values()) or [0]
+
+    standard_milestones = Milestone.query.filter_by(is_custom=False).order_by(Milestone.milestone_order.asc()).all()
+    milestone_chart_labels = []
+    milestone_approved_counts = []
+    milestone_pending_counts = []
+    for ms in standard_milestones:
+        milestone_chart_labels.append(ms.title)
+        app_cnt = Submission.query.filter_by(milestone_id=ms.id, status='approved').count()
+        pend_cnt = max(total_projects - app_cnt, 0)
+        milestone_approved_counts.append(app_cnt)
+        milestone_pending_counts.append(pend_cnt)
+    milestone_chart_max = max([total_projects] + [a + b for a, b in zip(milestone_approved_counts, milestone_pending_counts)] + [5])
 
     return render_template(
         'admin/dashboard.html',
@@ -82,7 +104,13 @@ def dashboard():
         departments=departments,
         all_projects=all_projects,
         pending_proposals_count=pending_proposals_count,
-        at_risk_count=at_risk_count
+        at_risk_count=at_risk_count,
+        dept_chart_labels=dept_chart_labels,
+        dept_chart_counts=dept_chart_counts,
+        milestone_chart_labels=milestone_chart_labels,
+        milestone_approved_counts=milestone_approved_counts,
+        milestone_pending_counts=milestone_pending_counts,
+        milestone_chart_max=milestone_chart_max
     )
 
 
@@ -990,12 +1018,26 @@ def analytics():
                 'pct': round((avg_m / crit.max_marks * 100), 1) if crit.max_marks else 0
             })
 
+    project_chart_labels = [p.title for p in projects]
+    project_chart_progress = [calculate_project_progress(p.id) for p in projects]
+
+    dept_map = {}
+    for p in projects:
+        d_lbl = p.team.department.code if (p.team and p.team.department) else (p.domain or 'Other')
+        dept_map[d_lbl] = dept_map.get(d_lbl, 0) + 1
+    dept_chart_labels = [f"{k} ({v})" for k, v in dept_map.items()] or ['No Projects (0)']
+    dept_chart_counts = list(dept_map.values()) or [0]
+
     return render_template(
         'admin/analytics.html',
         projects=projects,
         departments=departments,
         milestones=milestones,
-        criteria_stats=criteria_stats
+        criteria_stats=criteria_stats,
+        project_chart_labels=project_chart_labels,
+        project_chart_progress=project_chart_progress,
+        dept_chart_labels=dept_chart_labels,
+        dept_chart_counts=dept_chart_counts
     )
 
 

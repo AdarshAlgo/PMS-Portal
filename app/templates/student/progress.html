@@ -136,24 +136,47 @@
         const gridColor = isDark() ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
 
         if(typeof ChartsHelper !== 'undefined') {
+            const msLabels = [
+                {% for item in milestones_data %}
+                    {{ item.milestone.title.split(':')[0] | tojson | safe }}{% if not loop.last %},{% endif %}
+                {% endfor %}
+            ];
+            const msScores = [
+                {% for item in milestones_data %}
+                    {{ (item.score.percentage | round(1)) if item.score else 0 }}{% if not loop.last %},{% endif %}
+                {% endfor %}
+            ];
+            const totalMsCount = msLabels.length || 4;
+            const idealSeries = msLabels.map((_, idx) => Math.max(0, +(totalMsCount - ((idx + 1) * (totalMsCount / msLabels.length))).toFixed(1)));
+            const actualSeries = [];
+            let rem = totalMsCount;
+            {% for item in milestones_data %}
+                {% if item.submission and item.submission.status == 'approved' %}
+                    rem -= 1;
+                    actualSeries.push(rem);
+                {% else %}
+                    actualSeries.push(rem);
+                {% endif %}
+            {% endfor %}
+
             const bCtx = document.getElementById('burndownChart');
             if (bCtx) {
                 new Chart(bCtx.getContext('2d'), {
                     type: 'line',
                     data: {
-                        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5'],
+                        labels: msLabels.length ? msLabels : ['M1', 'M2', 'M3', 'M4'],
                         datasets: [
                             {
-                                label: 'Ideal Target',
-                                data: [5, 4, 3, 2, 0],
+                                label: 'Ideal Remaining',
+                                data: msLabels.length ? idealSeries : [3, 2, 1, 0],
                                 borderColor: isDark() ? '#64748b' : '#94a3b8',
                                 borderDash: [5, 5],
                                 fill: false,
                                 tension: 0
                             },
                             {
-                                label: 'Actual Burndown',
-                                data: [5, 4, 4, null, null],
+                                label: 'Actual Remaining',
+                                data: msLabels.length ? actualSeries : [3, 2, 2, 2],
                                 borderColor: '#6366f1',
                                 backgroundColor: isDark() ? 'rgba(99, 102, 241, 0.15)' : 'rgba(99, 102, 241, 0.08)',
                                 fill: true,
@@ -167,7 +190,7 @@
                         scales: {
                             y: {
                                 beginAtZero: true,
-                                ticks: { color: textColor },
+                                ticks: { stepSize: 1, color: textColor },
                                 grid: { color: gridColor },
                                 title: { display: true, text: 'Milestones Remaining', color: textColor }
                             },
@@ -177,7 +200,8 @@
                             }
                         },
                         plugins: {
-                            legend: { labels: { color: textColor } }
+                            pmsLabels: { suffix: '' },
+                            legend: { labels: { color: textColor, usePointStyle: true } }
                         }
                     }
                 });
@@ -185,14 +209,17 @@
             
             const scoreCtx = document.getElementById('scoreChart');
             if (scoreCtx) {
+                const finalScoreLabels = msLabels.length ? msLabels : ['M1: Proposal', 'M2: Design', 'M3: Implementation'];
+                const finalScoreVals = msLabels.length ? msScores : [92, 85, 0];
+                const barPalette = finalScoreVals.map(v => v >= 85 ? '#10b981' : (v > 0 ? '#6366f1' : (isDark() ? '#334155' : '#e2e8f0')));
                 new Chart(scoreCtx.getContext('2d'), {
                     type: 'bar',
                     data: {
-                        labels: ['M1: Proposal', 'M2: Design', 'M3: Implementation'],
+                        labels: finalScoreLabels,
                         datasets: [{
                             label: 'Score %',
-                            data: [92, 85, 0],
-                            backgroundColor: ['#10b981', '#6366f1', '#e2e8f0'],
+                            data: finalScoreVals,
+                            backgroundColor: barPalette,
                             borderRadius: 6
                         }]
                     },
@@ -218,6 +245,7 @@
                             }
                         },
                         plugins: {
+                            pmsLabels: { suffix: '%' },
                             legend: { display: false }
                         }
                     }

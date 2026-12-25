@@ -107,6 +107,15 @@ def dashboard():
         Milestone.approval_status == 'pending_review'
     ).order_by(Milestone.created_at.desc()).all() if project_ids else []
 
+    dept_map = {}
+    for t in teams:
+        if not t.project:
+            continue
+        code = t.department.code if t.department else (t.project.domain or 'Other')
+        dept_map[code] = dept_map.get(code, 0) + 1
+    dept_chart_labels = [f"{k} ({v})" for k, v in dept_map.items()] or ['No Cohorts (0)']
+    dept_chart_counts = list(dept_map.values()) or [0]
+
     return render_template(
         'faculty/dashboard.html',
         teams=teams,
@@ -116,6 +125,8 @@ def dashboard():
         upcoming_meetings=upcoming_meetings,
         total_evaluations=total_evaluations,
         projects_analytics=projects_analytics,
+        dept_chart_labels=dept_chart_labels,
+        dept_chart_counts=dept_chart_counts,
         filter_status=filter_status
     )
 

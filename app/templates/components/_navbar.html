@@ -194,6 +194,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 localStorage.theme = 'dark';
             }
             syncThemeIcon();
+            if (typeof window.refreshAllChartsTheme === 'function') {
+                window.refreshAllChartsTheme();
+            } else if (window.ChartsHelper && typeof window.ChartsHelper.refreshAllChartsTheme === 'function') {
+                window.ChartsHelper.refreshAllChartsTheme();
+            }
         });
     }
 

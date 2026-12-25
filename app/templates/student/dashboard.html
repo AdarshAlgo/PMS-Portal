@@ -283,6 +283,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
+                    pmsLabels: {
+                        centerTitle: '{{ progress | round(1) }}%',
+                        centerSubtitle: 'Completed',
+                        hideSliceLabels: true
+                    },
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
