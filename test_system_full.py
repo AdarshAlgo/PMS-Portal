@@ -311,14 +311,10 @@ def run_full_system_verification():
     res_rubrics = client.get('/admin/rubrics')
     log_test("ADMIN", "Rubrics Matrix Management", res_rubrics.status_code == 200, "Rendered 4-tier rubric templates and criteria")
 
-    # 10h. Admin At-Risk Radar & 1-Click Warning Notice
+    # 10h. At-Risk Radar Purged & 404 Verification
     res_radar = client.get('/admin/risk-radar')
-    log_test("ADMIN", "At-Risk Cohort Radar", res_radar.status_code == 200 and b'At-Risk' in res_radar.data, "Calculated cohort risk telemetry and progress burndown")
-
-    res_warn = client.post('/admin/risk-radar/warn/3', data={'escalation_level': 'formal_warning', 'message': 'Milestone 2 deliverable is critically overdue.'}, follow_redirects=True)
-    with app.app_context():
-        warn_notif = Notification.query.filter_by(notification_type='warning').order_by(Notification.created_at.desc()).first()
-        log_test("ADMIN", "1-Click Risk Warning Notice", res_warn.status_code == 200 and warn_notif is not None, f"Dispatched warning: '{warn_notif.title if warn_notif else 'None'}'")
+    log_test("ADMIN", "Purged At-Risk Radar (404)", res_radar.status_code == 404, "Verified /admin/risk-radar completely purged (returns 404)")
+    assert b'At-Risk Radar' not in res_admin_dash.data, "At-Risk Radar must be absent from sidebar"
 
     # 10i. Admin ABET / NBA Dossier Export (HTML & CSV)
     res_dossier_html = client.get('/admin/export/dossier')

@@ -310,6 +310,21 @@ def run_auth_engine_tests():
         }, follow_redirects=False)
         log("Blacklisted User Login Rejection (403)", res_blacklisted.status_code == 403, "Blacklisted account strictly rejected with 403")
 
+        # Remember-Me Sign Out Regression Check
+        client.post('/auth/login', data={
+            'identifier': 'student1@university.edu',
+            'password': 'Student@Katiyar2026!',
+            'remember_me': 'on'
+        }, follow_redirects=False)
+        res_logout_rem = client.get('/auth/logout', follow_redirects=False)
+        res_after_dash = client.get('/student/dashboard', follow_redirects=False)
+        res_after_home = client.get('/', follow_redirects=False)
+        log(
+            "Remember-Me Sign Out Clears Session & Cookie",
+            res_logout_rem.status_code == 302 and res_after_dash.status_code == 302 and '/auth/login' in res_after_dash.headers.get('Location', '') and res_after_home.status_code == 200,
+            "Logout cleared remember_token and prevented re-login redirect"
+        )
+
         # Cleanup test accounts
         for em in test_emails:
             u = User.query.filter_by(email=em).first()

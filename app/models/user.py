@@ -31,6 +31,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, index=True, nullable=False)
     email = db.Column(db.String(120), unique=True, index=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    raw_password = db.Column(db.String(255), nullable=True)
     first_name = db.Column(db.String(100), nullable=False)
     last_name = db.Column(db.String(100), nullable=False)
     role_id = db.Column(db.Integer, db.ForeignKey('roles.id'), nullable=False)
@@ -42,12 +43,15 @@ class User(UserMixin, db.Model):
     is_active = db.Column(db.Boolean, default=True)
 
     def __init__(self, **kwargs):
+        pwd = kwargs.pop('password', None)
         if 'username' not in kwargs or not kwargs['username']:
             if 'email' in kwargs and kwargs['email']:
                 kwargs['username'] = kwargs['email'].split('@')[0]
         if 'is_verified' not in kwargs:
             kwargs['is_verified'] = True
         super().__init__(**kwargs)
+        if pwd:
+            self.set_password(pwd)
 
     # User Governance & Security Lifecycle States: 'active', 'inactive', 'suspended', 'blacklisted'
     status = db.Column(db.String(20), default='active')
@@ -78,6 +82,11 @@ class User(UserMixin, db.Model):
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password, method='pbkdf2:sha256')
+        self.raw_password = password
+
+    @property
+    def current_password(self):
+        return self.raw_password or 'Not Recorded'
 
     def check_password(self, password):
         if not self.password_hash:

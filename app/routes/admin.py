@@ -87,11 +87,13 @@ def dashboard():
 
 
 # ==============================================================================
-# 2. USER, IDENTITY & FACULTY WORKLOAD MANAGEMENT (Directive 4.1)
+# 2. USER, IDENTITY & CREDENTIAL GOVERNANCE DIRECTORY
 # ==============================================================================
-@admin_bp.route('/users')
-def manage_users():
-    """Master User Directory & Governance with live active status and filters."""
+@admin_bp.route('/users-directory', methods=['GET'], endpoint='users_directory')
+@admin_bp.route('/users', methods=['GET'], endpoint='manage_users')
+@log_activity('view_users_directory')
+def users_directory():
+    """Master User Directory & Governance with credential oversight and direct reset controls."""
     role_filter = request.args.get('role', 'all').lower()
     search_query = request.args.get('q', '').strip()
     status_filter = request.args.get('status', 'all').lower()
@@ -109,6 +111,7 @@ def manage_users():
         query = query.filter(
             (User.first_name.ilike(f'%{search_query}%')) |
             (User.last_name.ilike(f'%{search_query}%')) |
+            (User.username.ilike(f'%{search_query}%')) |
             (User.email.ilike(f'%{search_query}%')) |
             (User.department.ilike(f'%{search_query}%'))
         )
@@ -121,22 +124,41 @@ def manage_users():
     online_count = User.query.filter(User.last_seen_at >= fifteen_mins_ago).count()
     total_users_count = User.query.count()
     active_count = User.query.filter(User.status == 'active').count()
-    inactive_count = User.query.filter(User.status == 'inactive').count()
+    suspended_count = User.query.filter(User.status.in_(['suspended', 'inactive'])).count()
     blacklisted_count = User.query.filter(User.status == 'blacklisted').count()
 
+    admin_count = User.query.join(Role).filter(Role.role_name == 'admin').count()
+    faculty_count = User.query.join(Role).filter(Role.role_name == 'faculty').count()
+    student_count = User.query.join(Role).filter(Role.role_name == 'student').count()
+
+    stats = {
+        'total': total_users_count,
+        'active': active_count,
+        'suspended': suspended_count,
+        'blacklisted': blacklisted_count,
+        'online': online_count,
+        'admins': admin_count,
+        'faculty': faculty_count,
+        'students': student_count
+    }
+
     return render_template(
-        'admin/users.html',
+        'admin/users_directory.html',
         users=users,
         roles=roles,
         departments=departments,
         current_filter=role_filter,
         search_query=search_query,
         status_filter=status_filter,
+        stats=stats,
         online_count=online_count,
         total_users_count=total_users_count,
         active_count=active_count,
-        inactive_count=inactive_count,
-        blacklisted_count=blacklisted_count
+        inactive_count=suspended_count,
+        blacklisted_count=blacklisted_count,
+        admin_count=admin_count,
+        faculty_count=faculty_count,
+        student_count=student_count
     )
 
 
@@ -244,7 +266,11 @@ def bulk_import_users():
             enrollment_number=roll or None,
             is_active=True
         )
-        user.set_password('password123')
+        # Generate strong, policy-compliant temporary initial credentials
+        safe_base = (fn.strip() or 'User').capitalize().replace(' ', '')
+        user_suffix = em.split('@')[0][-3:] if len(em.split('@')[0]) >= 3 else '789'
+        initial_password = f"Pms@{safe_base}{user_suffix}#2026"
+        user.set_password(initial_password)
         db.session.add(user)
         created_count += 1
 
@@ -263,43 +289,94 @@ def bulk_import_users():
 @admin_bp.route('/users/<int:user_id>/reset-password', methods=['POST'])
 @log_activity('reset_password')
 def reset_password(user_id):
-    """Admin manual password reset for user."""
+    """Admin manual direct password override / reset without old password."""
     user = User.query.get_or_404(user_id)
-    new_pass = request.form.get('new_password', 'password123').strip()
+    new_pass = request.form.get('new_password', '').strip()
+    
+    if not new_pass:
+        flash('Password cannot be empty. Please enter a valid password.', 'error')
+        return redirect(request.referrer or url_for('admin.users_directory'))
+
+    if len(new_pass) < 8:
+        flash('Password Policy: New password must be at least 8 characters long.', 'error')
+        return redirect(request.referrer or url_for('admin.users_directory'))
+
     user.set_password(new_pass)
     db.session.commit()
 
     log_audit_event(
         user_id=current_user.id,
-        action='admin_password_reset',
+        action='admin_password_override',
         entity_type='user',
         entity_id=user.id,
-        details={'target_user': user.email}
+        details={
+            'target_user_id': user.id,
+            'target_email': user.email,
+            'target_username': user.username,
+            'actor_admin': current_user.email
+        }
     )
 
-    flash(f'Password reset successfully for {user.full_name}.', 'success')
-    return redirect(request.referrer or url_for('admin.manage_users'))
+    flash(f'Credentials Override Successful: New password applied for {user.full_name} (@{user.username}).', 'success')
+    return redirect(request.referrer or url_for('admin.users_directory'))
+
+
+@admin_bp.route('/users/<int:user_id>/generate-temp-key', methods=['POST'])
+@log_activity('generate_temp_access_key')
+def generate_temp_key(user_id):
+    """Admin generates a one-time emergency temporary access key for locked-out user."""
+    import secrets
+    user = User.query.get_or_404(user_id)
+    
+    temp_suffix = secrets.token_hex(3).upper()
+    temp_key = f"PMS@Temp{temp_suffix}!"
+    
+    user.set_password(temp_key)
+    if user.status in ('inactive', 'suspended'):
+        user.status = 'active'
+        user.is_active = True
+        user.block_reason = None
+        
+    db.session.commit()
+
+    log_audit_event(
+        user_id=current_user.id,
+        action='generate_temp_access_key',
+        entity_type='user',
+        entity_id=user.id,
+        details={
+            'target_user_id': user.id,
+            'target_email': user.email,
+            'target_username': user.username,
+            'action': 'ONE_TIME_PASSKEY_ISSUED'
+        }
+    )
+
+    flash(f'🔑 Emergency Temporary Access Key Generated for {user.full_name} (@{user.username}): {temp_key}', 'warning')
+    return redirect(request.referrer or url_for('admin.users_directory'))
 
 
 @admin_bp.route('/users/<int:user_id>/toggle-status', methods=['POST'])
 @log_activity('toggle_user_status')
 def toggle_user_status(user_id):
-    """Admin toggle user active / inactive state."""
+    """Admin toggle user active / suspended state."""
     user = User.query.get_or_404(user_id)
     if user.id == current_user.id:
-        flash('You cannot alter the status of your own administrative account.', 'error')
-        return redirect(request.referrer or url_for('admin.manage_users'))
+        flash('Security Guard: You cannot alter the status of your own administrative account.', 'error')
+        return redirect(request.referrer or url_for('admin.users_directory'))
 
     if user.status == 'blacklisted':
-        flash('Blacklisted accounts cannot be toggled. Please click Unblock to restore privileges first.', 'warning')
-        return redirect(request.referrer or url_for('admin.manage_users'))
+        flash('Blacklisted accounts cannot be toggled directly. Please click Unblock to restore privileges first.', 'warning')
+        return redirect(request.referrer or url_for('admin.users_directory'))
 
     if user.status == 'active':
-        user.status = 'inactive'
+        user.status = 'suspended'
         user.is_active = False
     else:
         user.status = 'active'
         user.is_active = True
+        user.block_reason = None
+        
     db.session.commit()
 
     log_audit_event(
@@ -307,11 +384,90 @@ def toggle_user_status(user_id):
         action='toggle_user_status',
         entity_type='user',
         entity_id=user.id,
-        details={'target_user': user.email, 'new_status': user.status}
+        details={'target_user': user.email, 'target_username': user.username, 'new_status': user.status}
     )
 
-    flash(f"User {user.full_name} is now marked as {user.status.capitalize()}.", 'info')
-    return redirect(request.referrer or url_for('admin.manage_users'))
+    flash(f"Account Status Updated: User {user.full_name} is now {user.status.capitalize()}.", 'info')
+    return redirect(request.referrer or url_for('admin.users_directory'))
+
+
+@admin_bp.route('/users/<int:user_id>/delete', methods=['POST'])
+@log_activity('delete_user')
+def delete_user(user_id):
+    """Admin permanently purges a user account and clears foreign dependencies."""
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('Security Guard: You cannot delete your own administrative account.', 'error')
+        return redirect(request.referrer or url_for('admin.users_directory'))
+
+    target_email = user.email
+    target_username = user.username
+    target_name = user.full_name
+
+    try:
+        # Clean team memberships
+        TeamMember.query.filter_by(user_id=user.id).delete()
+        
+        # Nullify guide on any guided teams
+        guided_teams = Team.query.filter_by(guide_id=user.id).all()
+        for t in guided_teams:
+            t.guide_id = None
+
+        # Clean head of department if any
+        depts = Department.query.filter_by(head_of_department_id=user.id).all()
+        for d in depts:
+            d.head_of_department_id = None
+
+        # Clean created projects or approved projects
+        for p in Project.query.filter_by(created_by=user.id).all():
+            p.created_by = None
+        for p in Project.query.filter_by(approved_by=user.id).all():
+            p.approved_by = None
+
+        # Purge evaluations given by user
+        EvaluationScore.query.filter_by(evaluator_id=user.id).delete()
+
+        # Clean submissions submitted by user
+        user_submissions = Submission.query.filter_by(submitted_by=user.id).all()
+        for sub in user_submissions:
+            EvaluationScore.query.filter_by(submission_id=sub.id).delete()
+            db.session.delete(sub)
+
+        # Nullify reviewer on submissions reviewed by user
+        for sub in Submission.query.filter_by(reviewed_by=user.id).all():
+            sub.reviewed_by = None
+
+        # Purge feedback logs
+        from app.models.feedback import FeedbackLog
+        FeedbackLog.query.filter_by(author_id=user.id).delete()
+
+        # Purge notifications
+        Notification.query.filter_by(user_id=user.id).delete()
+
+        # Purge activity logs
+        ActivityLog.query.filter_by(user_id=user.id).delete()
+
+        # Retain audit log history by nullifying user_id
+        from app.models.feedback import AuditLog
+        AuditLog.query.filter_by(user_id=user.id).update({'user_id': None})
+
+        db.session.delete(user)
+        db.session.commit()
+
+        log_audit_event(
+            user_id=current_user.id,
+            action='purge_user_account',
+            entity_type='user',
+            entity_id=user_id,
+            details={'deleted_email': target_email, 'deleted_username': target_username, 'deleted_name': target_name}
+        )
+
+        flash(f'Account Purged: User {target_name} (@{target_username}) has been permanently deleted.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error purging user: {str(e)}', 'error')
+
+    return redirect(request.referrer or url_for('admin.users_directory'))
 
 
 @admin_bp.route('/users/<int:user_id>/blacklist', methods=['POST'])
@@ -503,18 +659,19 @@ def project_clearance_decision(project_id):
     db.session.commit()
 
     # Notify team members
-    for member in project.team.members:
-        if member.user_id:
-            notif = Notification(
-                user_id=member.user_id,
-                title=f'Project Proposal {new_status.replace("_", " ").title()}',
-                message=f'Administrative Clearance Decision for "{project.title}": {new_status.replace("_", " ").upper()}. Notes: {remarks or "None"}',
-                notification_type='admin',
-                related_entity_type='project',
-                related_entity_id=project.id
-            )
-            db.session.add(notif)
-    db.session.commit()
+    if project.team and project.team.members:
+        for member in project.team.members:
+            if member.user_id:
+                notif = Notification(
+                    user_id=member.user_id,
+                    title=f'Project Proposal {new_status.replace("_", " ").title()}',
+                    message=f'Administrative Clearance Decision for "{project.title}": {new_status.replace("_", " ").upper()}. Notes: {remarks or "None"}',
+                    notification_type='admin',
+                    related_entity_type='project',
+                    related_entity_id=project.id
+                )
+                db.session.add(notif)
+        db.session.commit()
 
     log_audit_event(
         user_id=current_user.id,
@@ -810,94 +967,8 @@ def override_evaluation(submission_id):
 
 
 # ==============================================================================
-# 6. AT-RISK TELEMETRY RADAR & ACCREDITATION EXPORTS (Directive 4.5)
+# 6. ACCREDITATION EXPORTS & ANALYTICS (Directive 4.5)
 # ==============================================================================
-@admin_bp.route('/risk-radar')
-def risk_radar():
-    """At-Risk Cohort Radar: real-time monitor for underperforming or lagging cohorts."""
-    all_projects = Project.query.all()
-    at_risk_cohorts = []
-    healthy_cohorts = []
-
-    for p in all_projects:
-        progress = calculate_project_progress(p.id)
-        team = p.team
-        
-        # Check missed or overdue milestones
-        milestones = Milestone.query.filter_by(academic_term_id=team.academic_term_id).all() if team else []
-        overdue_count = 0
-        now = datetime.utcnow()
-        for ms in milestones:
-            effective_dl = ms.get_effective_deadline(team.id)
-            sub = Submission.query.filter_by(project_id=p.id, milestone_id=ms.id).first()
-            if effective_dl and now > effective_dl and (not sub or sub.status in ('pending', 'revision_required')):
-                overdue_count += 1
-
-        is_risk = (progress < 50) or (overdue_count > 0)
-        cohort_info = {
-            'project': p,
-            'team': team,
-            'progress': progress,
-            'overdue_count': overdue_count,
-            'guide': team.guide.full_name if team and team.guide else 'Unassigned',
-            'lead': team.leader.display_name if team and team.leader else 'Lead'
-        }
-        if is_risk:
-            at_risk_cohorts.append(cohort_info)
-        else:
-            healthy_cohorts.append(cohort_info)
-
-    return render_template(
-        'admin/risk_radar.html',
-        at_risk_cohorts=at_risk_cohorts,
-        healthy_cohorts=healthy_cohorts
-    )
-
-
-@admin_bp.route('/risk-radar/warn/<int:team_id>', methods=['POST'])
-@log_activity('dispatch_risk_warning')
-def dispatch_risk_warning(team_id):
-    """Dispatch 1-click warning notice to at-risk team and faculty mentor."""
-    team = Team.query.get_or_404(team_id)
-    custom_msg = request.form.get('message', '').strip() or f'Urgent: Team "{team.team_name}" is currently flagged on the institutional Risk Radar for milestone delivery velocity delays.'
-
-    for member in team.members:
-        if member.user_id:
-            notif = Notification(
-                user_id=member.user_id,
-                title='⚠️ Institutional Milestone Warning Notice',
-                message=custom_msg,
-                notification_type='warning',
-                related_entity_type='team',
-                related_entity_id=team.id
-            )
-            db.session.add(notif)
-
-    if team.guide_id:
-        notif_guide = Notification(
-            user_id=team.guide_id,
-            title=f'⚠️ Mentorship Advisory: {team.team_name} At-Risk',
-            message=f'Administrative notice regarding cohort "{team.team_name}": {custom_msg}',
-            notification_type='warning',
-            related_entity_type='team',
-            related_entity_id=team.id
-        )
-        db.session.add(notif_guide)
-
-    db.session.commit()
-
-    log_audit_event(
-        user_id=current_user.id,
-        action='dispatch_risk_warning',
-        entity_type='team',
-        entity_id=team.id,
-        details={'message': custom_msg}
-    )
-
-    flash(f'Warning notice dispatched to all members and guide of Team "{team.team_name}".', 'warning')
-    return redirect(request.referrer or url_for('admin.risk_radar'))
-
-
 @admin_bp.route('/analytics')
 def analytics():
     """Department-wide analytics, Chart.js telemetry, criteria score bell curve."""
@@ -961,6 +1032,15 @@ def export_dossier():
         })
 
     if fmt == 'csv':
+        def _sanitize_csv_cell(val):
+            if isinstance(val, str) and val.startswith(('=', '+', '-', '@', '\t', '\r')):
+                return "'" + val
+            return val
+
+        sanitized_dossier = [
+            {k: _sanitize_csv_cell(v) for k, v in row.items()}
+            for row in dossier_data
+        ]
         output = io.StringIO()
         writer = csv.DictWriter(output, fieldnames=[
             'project_title', 'team_name', 'department', 'guide',
@@ -968,7 +1048,7 @@ def export_dossier():
             'avg_score_pct', 'overall_grade', 'status'
         ])
         writer.writeheader()
-        writer.writerows(dossier_data)
+        writer.writerows(sanitized_dossier)
         return Response(
             output.getvalue(),
             mimetype="text/csv",

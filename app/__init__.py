@@ -62,15 +62,15 @@ def create_app(config_name='development'):
             # Refresh user directly from DB to prevent stale session exploits
             user = db.session.get(User, current_user.id)
             if not user or user.status == 'blacklisted':
-                logout_user()
                 session.clear()
+                logout_user()
                 if request.path.startswith('/api/') or request.is_json:
                     return jsonify({'error': 'Access Denied: Account Blacklisted', 'status': 403}), 403
                 flash("Your account has been blacklisted and locked by administration. Access denied.", "danger")
                 return redirect(url_for('auth.login'))
             elif user.status in ['inactive', 'suspended']:
-                logout_user()
                 session.clear()
+                logout_user()
                 if request.path.startswith('/api/') or request.is_json:
                     return jsonify({'error': 'Access Denied: Account Inactive', 'status': 403}), 403
                 flash("Your account is currently inactive. Contact your department coordinator.", "warning")
@@ -98,11 +98,12 @@ def create_app(config_name='development'):
         projects = Project.query.all()
         return render_template('index.html', projects=projects)
 
-    # Stripe-Inspired Modern Showcase Experience Route
+    # Legacy Stripe showcase path redirects cleanly to the homepage
     @app.route('/stripe')
     @app.route('/stripe-experience')
     def stripe_experience():
-        return render_template('stripe_experience.html')
+        from flask import redirect, url_for
+        return redirect(url_for('index'))
 
     # Context processors
     @app.context_processor

@@ -1,5 +1,5 @@
 import re
-from flask import Blueprint, request, jsonify, redirect, url_for, render_template, flash, session
+from flask import Blueprint, request, jsonify, redirect, url_for, render_template, flash, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 
 from app.services.auth_service import (
@@ -39,7 +39,7 @@ def login():
         
     if request.method == 'POST':
         # Accept username or email from login input
-        identifier = (request.form.get('username') or request.form.get('email') or request.form.get('login_id') or '').strip()
+        identifier = (request.form.get('identifier') or request.form.get('username') or request.form.get('email') or request.form.get('login_id') or '').strip()
         password = request.form.get('password', '').strip()
         remember = bool(request.form.get('remember_me') or request.form.get('remember'))
         
@@ -83,12 +83,18 @@ def login():
 
 
 @auth_bp.route('/logout', methods=['GET', 'POST'])
-@login_required
 def logout():
-    logout_user()
+    """Sign out cleanly, clearing both Flask session and Flask-Login remember_token cookie."""
     session.clear()
+    logout_user()
     flash('You have been logged out successfully.', 'info')
-    return redirect(url_for('index'))
+    resp = redirect(url_for('index'))
+    resp.delete_cookie(
+        current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'),
+        path=current_app.config.get('REMEMBER_COOKIE_PATH', '/'),
+        domain=current_app.config.get('REMEMBER_COOKIE_DOMAIN')
+    )
+    return resp
 
 
 # --------------------------------------------------------------------------

@@ -14,6 +14,23 @@ def role_required(*roles):
             if getattr(current_user, 'status', 'active') in ('blacklisted', 'inactive', 'suspended'):
                 return abort(403)
             if not current_user.role or current_user.role.role_name not in roles:
+                try:
+                    from app.utils.helpers import log_audit_event
+                    log_audit_event(
+                        user_id=current_user.id,
+                        action='unauthorized_access_denied',
+                        entity_type='security',
+                        entity_id=None,
+                        details={
+                            'attempted_path': request.path,
+                            'attempted_endpoint': request.endpoint,
+                            'user_role': current_user.role.role_name if current_user.role else 'none',
+                            'required_roles': list(roles),
+                            'response_code': 403
+                        }
+                    )
+                except Exception:
+                    pass
                 return abort(403)
             return f(*args, **kwargs)
         return decorated_function
