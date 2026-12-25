@@ -32,6 +32,10 @@
                         <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Current Active
                         </span>
+                    {% elif current_term and t.start_date > current_term.start_date %}
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Upcoming
+                        </span>
                     {% else %}
                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Archived</span>
                     {% endif %}

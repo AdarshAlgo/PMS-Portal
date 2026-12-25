@@ -34,6 +34,7 @@ class User(UserMixin, db.Model):
     raw_password = db.Column(db.String(255), nullable=True)
     first_name = db.Column(db.String(100), nullable=False)
     last_name = db.Column(db.String(100), nullable=False)
+    designation = db.Column(db.String(100), nullable=True)
     role_id = db.Column(db.Integer, db.ForeignKey('roles.id'), nullable=False)
     department = db.Column(db.String(100))
     department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=True)

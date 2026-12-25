@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+
+{% block title %}Back Paper & Re-Exam Management - Admin{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center space-x-2.5">
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Back Paper Management</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                Re-Exam Governance
+            </span>
+        </div>
+        <p class="text-slate-600 dark:text-slate-400 text-sm mt-1">Register student back papers, track examination attempts, assign faculty evaluators, and publish clearance results.</p>
+    </div>
+
+    <button onclick="openModal('registerBackPaperModal')" class="btn-shimmer inline-flex items-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer">
+        <i class="fas fa-plus mr-2"></i> Register Back Paper
+    </button>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bento-card p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Records</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs"><i class="fas fa-layer-group"></i></span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2">{{ summary.total }}</p>
+    </div>
+    <div class="bento-card p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending / Active</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs"><i class="fas fa-clock"></i></span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-2">{{ summary.pending }}</p>
+    </div>
+    <div class="bento-card p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cleared (Pass)</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs"><i class="fas fa-check-circle"></i></span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">{{ summary.cleared }}</p>
+    </div>
+    <div class="bento-card p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Detained / Fail</span>
+            <span class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs"><i class="fas fa-ban"></i></span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-2">{{ summary.detained }}</p>
+    </div>
+</div>
+
+<!-- Filters & Search Bar -->
+<div class="content-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 mb-6 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
+    <div class="flex flex-wrap items-center gap-1.5">
+        {% for st, lbl in [('all', 'All'), ('registered', 'Registered'), ('admit_issued', 'Admit Issued'), ('re_evaluated', 'Re-Evaluated'), ('cleared', 'Cleared'), ('detained', 'Detained')] %}
+        <a href="{{ url_for('admin.manage_back_papers', status=st) }}"
+           class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all {% if status_filter == st %}bg-indigo-600 text-white shadow-sm{% else %}bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700{% endif %}">
+            {{ lbl }}
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <select id="bpDeptFilter" onchange="filterBackPaperRows()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Departments (MCA First)</option>
+            {% for d in departments %}
+            <option value="{{ d.code }}">{{ d.name }}</option>
+            {% endfor %}
+        </select>
+
+        <div class="relative">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="bpSearchInput" type="text" oninput="filterBackPaperRows()" placeholder="Search student, roll no, subject..."
+                   class="w-full sm:w-64 pl-8 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+    </div>
+</div>
+
+<!-- Back Paper Registry Table -->
+<div class="content-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="px-5 py-3.5">Student &amp; Roll No.</th>
+                    <th class="px-5 py-3.5">Department</th>
+                    <th class="px-5 py-3.5">Subject Code &amp; Title</th>
+                    <th class="px-5 py-3.5">Sem &amp; Attempt</th>
+                    <th class="px-5 py-3.5">Schedule &amp; Evaluator</th>
+                    <th class="px-5 py-3.5">Marks / Status</th>
+                    <th class="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="bpTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {% for rec in records %}
+                {% set dcode = rec.department.code if rec.department else '' %}
+                <tr class="bp-row hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    data-dept="{{ dcode }}"
+                    data-search="{{ (rec.student.full_name ~ ' ' ~ (rec.student.enrollment_number or '') ~ ' ' ~ rec.subject_code ~ ' ' ~ rec.subject_name) | lower }}">
+                    <td class="px-5 py-4">
+                        <div class="font-bold text-slate-900 dark:text-white">{{ rec.student.full_name }}</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{{ rec.student.enrollment_number or rec.student.username }}</div>
+                    </td>
+                    <td class="px-5 py-4">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+                            {{ rec.department.code if rec.department else (rec.student.department or 'N/A') }}
+                        </span>
+                    </td>
+                    <td class="px-5 py-4">
+                        <div class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{{ rec.subject_code }}</div>
+                        <div class="font-semibold text-slate-800 dark:text-slate-200">{{ rec.subject_name }}</div>
+                        {% if rec.remarks %}
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-xs" title="{{ rec.remarks }}">{{ rec.remarks }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-4">
+                        <span class="font-bold text-slate-800 dark:text-slate-200">{{ rec.semester }}</span>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400">Attempt #{{ rec.attempt_number }}</div>
+                    </td>
+                    <td class="px-5 py-4">
+                        <div class="font-mono text-slate-700 dark:text-slate-300">{{ rec.exam_date.strftime('%b %d, %Y') if rec.exam_date else 'TBD' }}</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ rec.faculty_evaluator.full_name if rec.faculty_evaluator else 'Unassigned' }}</div>
+                    </td>
+                    <td class="px-5 py-4">
+                        <div class="flex flex-col items-start gap-1">
+                            {% if rec.status == 'cleared' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">Cleared</span>
+                            {% elif rec.status == 'admit_issued' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300">Admit Issued</span>
+                            {% elif rec.status == 're_evaluated' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300">Re-Evaluated</span>
+                            {% elif rec.status == 'detained' %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">Detained</span>
+                            {% else %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">Registered</span>
+                            {% endif %}
+                            {% if rec.marks_obtained is not none %}
+                            <span class="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">{{ rec.marks_obtained | round(1) }} / {{ rec.max_marks | round(0) | int }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="px-5 py-4 text-right whitespace-nowrap">
+                        <button type="button"
+                                onclick="openUpdateBackPaperModal('{{ rec.id }}', '{{ rec.subject_code }}', '{{ rec.status }}', '{{ rec.marks_obtained if rec.marks_obtained is not none else '' }}', '{{ rec.max_marks | int }}', '{{ rec.attempt_number }}', '{{ rec.faculty_id or '' }}', '{{ rec.exam_date.strftime('%Y-%m-%d') if rec.exam_date else '' }}', {{ (rec.remarks or '') | tojson }})"
+                                class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] mr-1.5 transition-colors cursor-pointer">
+                            <i class="fas fa-pen mr-1"></i> Update
+                        </button>
+                        <form action="{{ url_for('admin.delete_back_paper', record_id=rec.id) }}" method="POST" class="inline" onsubmit="return confirm('Remove back paper record {{ rec.subject_code }}?');">
+                            <button type="submit" class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-bold text-[11px] transition-colors cursor-pointer">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="px-5 py-10 text-center text-slate-400 dark:text-slate-500">
+                        <i class="fas fa-check-circle text-2xl text-emerald-500 mb-2 block"></i>
+                        No back paper records match the selected filter. Click <strong>Register Back Paper</strong> to add one.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Register Back Paper -->
+<div id="registerBackPaperModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6">
+        <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white"><i class="fas fa-rotate-left text-rose-500 mr-2"></i>Register Student Back Paper</h3>
+            <button type="button" onclick="closeModal('registerBackPaperModal')" class="text-slate-400 hover:text-slate-700 dark:hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form action="{{ url_for('admin.add_back_paper') }}" method="POST" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Student *</label>
+                <select name="student_id" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                    <option value="">Select Student</option>
+                    {% for s in students %}
+                    <option value="{{ s.id }}">{{ s.full_name }} ({{ s.enrollment_number or s.username }} &bull; {{ s.department or 'General' }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Subject Code *</label>
+                    <input name="subject_code" required placeholder="e.g. KCA-204" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white uppercase">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Department</label>
+                    <select name="department_id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        <option value="">Auto from Student</option>
+                        {% for d in departments %}
+                        <option value="{{ d.id }}">{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Subject Name *</label>
+                <input name="subject_name" required placeholder="e.g. Operating Systems & Cloud Virtualization" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Semester</label>
+                    <select name="semester" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        <option>Sem 1</option><option selected>Sem 2</option><option>Sem 3</option><option>Sem 4</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Attempt #</label>
+                    <input type="number" name="attempt_number" min="1" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Exam Date</label>
+                    <input type="date" name="exam_date" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Faculty Evaluator</label>
+                    <select name="faculty_id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        <option value="">Assign Later</option>
+                        {% for f in faculties %}
+                        <option value="{{ f.id }}">{{ f.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Academic Term</label>
+                    <select name="academic_term_id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        {% for t in terms %}
+                        <option value="{{ t.id }}">{{ t.term_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Remarks</label>
+                <textarea name="remarks" rows="2" placeholder="Optional re-exam schedule or fee clearance note..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('registerBackPaperModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm">Save Registration</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Update Back Paper Result & Status -->
+<div id="updateBackPaperModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+        <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Update Back Paper <span id="updBpCode" class="text-indigo-600 dark:text-indigo-400 font-mono"></span></h3>
+            <button type="button" onclick="closeModal('updateBackPaperModal')" class="text-slate-400 hover:text-slate-700 dark:hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="updateBackPaperForm" method="POST" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                <select id="updBpStatus" name="status" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                    <option value="registered">Registered</option>
+                    <option value="admit_issued">Admit Card Issued</option>
+                    <option value="re_evaluated">Re-Evaluated</option>
+                    <option value="cleared">Cleared (Pass)</option>
+                    <option value="detained">Detained / Fail</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Marks</label>
+                    <input id="updBpMarks" type="number" step="0.5" name="marks_obtained" placeholder="0 - 100" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Max Marks</label>
+                    <input id="updBpMax" type="number" step="1" name="max_marks" value="100" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Attempt #</label>
+                    <input id="updBpAttempt" type="number" min="1" name="attempt_number" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Exam Date</label>
+                    <input id="updBpDate" type="date" name="exam_date" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Evaluator</label>
+                    <select id="updBpFaculty" name="faculty_id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                        <option value="">Unassigned</option>
+                        {% for f in faculties %}
+                        <option value="{{ f.id }}">{{ f.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Remarks</label>
+                <textarea id="updBpRemarks" name="remarks" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('updateBackPaperModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm">Save Result</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+}
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+}
+function openUpdateBackPaperModal(id, code, status, marks, maxM, attempt, facId, dateStr, remarks) {
+    document.getElementById('updateBackPaperForm').action = `/admin/back-papers/${id}/update`;
+    document.getElementById('updBpCode').textContent = code;
+    document.getElementById('updBpStatus').value = status;
+    document.getElementById('updBpMarks').value = marks;
+    document.getElementById('updBpMax').value = maxM || 100;
+    document.getElementById('updBpAttempt').value = attempt || 1;
+    document.getElementById('updBpFaculty').value = facId || '';
+    document.getElementById('updBpDate').value = dateStr || '';
+    document.getElementById('updBpRemarks').value = remarks || '';
+    openModal('updateBackPaperModal');
+}
+function filterBackPaperRows() {
+    const q = (document.getElementById('bpSearchInput').value || '').trim().toLowerCase();
+    const dept = (document.getElementById('bpDeptFilter').value || '').trim();
+    document.querySelectorAll('.bp-row').forEach(row => {
+        const matchQ = !q || (row.getAttribute('data-search') || '').includes(q);
+        const matchD = !dept || (row.getAttribute('data-dept') || '') === dept;
+        row.style.display = (matchQ && matchD) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

@@ -43,6 +43,18 @@ def create_default_users(roles=None, depts=None):
     if depts is None:
         depts = {d.code: d for d in Department.query.all()}
 
+    faculty_designations = {
+        'dr.verma@university.edu': 'Associate Professor',
+        'dr.sachin.malhotra@university.edu': 'Dean & Professor',
+        'rabi.panda@university.edu': 'Associate Professor & Addl. HOD',
+        'dr.amit.gupta@university.edu': 'Professor',
+        'dr.prashant.agrawal@university.edu': 'Associate Professor',
+        'dr.neelam.rawat@university.edu': 'Associate Professor',
+        'dr.vipin.kumar@university.edu': 'Professor',
+        'dr.shashank.bhardwaj@university.edu': 'Associate Professor',
+        'saurabh.choudhary@university.edu': 'Assistant Professor',
+    }
+
     default_users_data = [
         # (email, username, first_name, last_name, role_name, dept_code, enroll, perm_level, can_eval, can_sub, password)
         (
@@ -72,17 +84,381 @@ def create_default_users(roles=None, depts=None):
             'Faculty@Verma2026!'
         ),
         (
+            'saurabh.choudhary@university.edu',
+            'mr_saurabh_choudhary',
+            'Mr. Saurabh',
+            'Choudhary',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Saurabh2026!'
+        ),
+        (
+            'dr.sachin.malhotra@university.edu',
+            'dr_sachin_malhotra',
+            'Dr. Sachin',
+            'Malhotra',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Sachin2026!'
+        ),
+        (
+            'rabi.panda@university.edu',
+            'mr_rabi_panda',
+            'Mr. Rabi.N',
+            'Panda',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Rabi2026!'
+        ),
+        (
+            'dr.amit.gupta@university.edu',
+            'dr_amit_gupta',
+            'Dr. Amit Kr.',
+            'Gupta',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Amit2026!'
+        ),
+        (
+            'dr.prashant.agrawal@university.edu',
+            'dr_prashant_agrawal',
+            'Dr. Prashant',
+            'Agrawal',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Prashant2026!'
+        ),
+        (
+            'dr.neelam.rawat@university.edu',
+            'dr_neelam_rawat',
+            'Dr. Neelam',
+            'Rawat',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Neelam2026!'
+        ),
+        (
+            'dr.vipin.kumar@university.edu',
+            'dr_vipin_kumar',
+            'Dr. Vipin',
+            'Kumar',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Vipin2026!'
+        ),
+        (
+            'dr.shashank.bhardwaj@university.edu',
+            'dr_shashank_bhardwaj',
+            'Dr. Shashank',
+            'Bhardwaj',
+            'faculty',
+            'MCA',
+            None,
+            'full',
+            True,
+            False,
+            'Faculty@Shashank2026!'
+        ),
+        (
             'student1@university.edu',
             'adarsh_lead',
             'Adarsh',
             'Katiyar',
             'student',
-            'CSE',
-            'CSE2026001',
+            'MCA',
+            '202510116100009',
             'standard',
             False,
             True,
             'Student@Katiyar2026!'
+        ),
+        (
+            'abhinav.mca@university.edu',
+            'abhinav_mca',
+            'Abhinav',
+            'Tyagi',
+            'student',
+            'MCA',
+            '202510116100004',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'rohit.backlog@university.edu',
+            'rohit_mca',
+            'Rohit',
+            'Verma',
+            'student',
+            'MCA',
+            '202510116100028',
+            'standard',
+            False,
+            True,
+            'Student@Back2026!'
+        ),
+        (
+            'aditya.jaiswal@university.edu',
+            'aditya_jaiswal',
+            'Aditya Raj',
+            'Jaiswal',
+            'student',
+            'MCA',
+            '202510116100010',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'akrity.gupta@university.edu',
+            'akrity_gupta',
+            'Akrity',
+            'Gupta',
+            'student',
+            'MCA',
+            '202510116100011',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'akansha.devi@university.edu',
+            'akansha_devi',
+            'Akansha',
+            'Devi',
+            'student',
+            'MCA',
+            '202510116100012',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'aditya.garg@university.edu',
+            'aditya_garg',
+            'Aditya',
+            'Garg',
+            'student',
+            'MCA',
+            '202510116100013',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'ashutosh.singh@university.edu',
+            'ashutosh_singh',
+            'Ashutosh',
+            'Singh',
+            'student',
+            'MCA',
+            '202510116100014',
+            'standard',
+            False,
+            True,
+            'Student@MCA2026!'
+        ),
+        (
+            'aman.prajapati@university.edu',
+            'aman_prajapati',
+            'Aman',
+            'Prajapati',
+            'student',
+            'MCA',
+            '202510116100015',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'ankit.kumar@university.edu',
+            'ankit_kumar',
+            'Ankit',
+            'Kumar',
+            'student',
+            'CSE',
+            '202510116100016',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'aarini.goel@university.edu',
+            'aarini_goel',
+            'Aarini',
+            'Goel',
+            'student',
+            'IT',
+            '202510116100017',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'alka.singh@university.edu',
+            'alka_singh',
+            'Alka',
+            'Singh',
+            'student',
+            'ECE',
+            '202510116100018',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'akhilesh.yadav@university.edu',
+            'akhilesh_yadav',
+            'Akhilesh Kumar',
+            'Yadav',
+            'student',
+            'CSE',
+            '202510116100019',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'aryan.chauhan@university.edu',
+            'aryan_chauhan',
+            'Aryan',
+            'Chauhan',
+            'student',
+            'MCA',
+            '202510116100020',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'adnan.khan@university.edu',
+            'adnan_khan',
+            'Adnan',
+            'Khan',
+            'student',
+            'IT',
+            '202510116100021',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'ankit.pathak@university.edu',
+            'ankit_pathak',
+            'Ankit',
+            'Pathak',
+            'student',
+            'ECE',
+            '202510116100022',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'ayush.srivastava@university.edu',
+            'ayush_srivastava',
+            'Ayush Kumar',
+            'Srivastava',
+            'student',
+            'MCA',
+            '202510116100023',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'anurag.dhiman@university.edu',
+            'anurag_dhiman',
+            'Anurag',
+            'Dhiman',
+            'student',
+            'CSE',
+            '202510116100024',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'abhay.tyagi@university.edu',
+            'abhay_tyagi',
+            'Abhay',
+            'Tyagi',
+            'student',
+            'IT',
+            '202510116100025',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'arya.jain@university.edu',
+            'arya_jain',
+            'Arya',
+            'Jain',
+            'student',
+            'ECE',
+            '202510116100026',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
+        ),
+        (
+            'ayush.bhardwaj@university.edu',
+            'ayush_bhardwaj',
+            'Ayush',
+            'Bhardwaj',
+            'student',
+            'MCA',
+            '202510116100027',
+            'standard',
+            False,
+            True,
+            'Student@PMS2026!'
         ),
     ]
 
@@ -106,6 +482,7 @@ def create_default_users(roles=None, depts=None):
                 email=email,
                 first_name=fn,
                 last_name=ln,
+                designation=faculty_designations.get(email),
                 role_id=role_id,
                 department=dept_name,
                 department_id=dept_id,
@@ -126,6 +503,7 @@ def create_default_users(roles=None, depts=None):
             user.email = email
             user.first_name = fn
             user.last_name = ln
+            user.designation = faculty_designations.get(email)
             user.role_id = role_id
             user.department = dept_name
             user.department_id = dept_id
@@ -219,6 +597,18 @@ def seed_database(reset=True):
             db.session.add(term)
             db.session.flush()
 
+        term_next = AcademicTerm.query.filter_by(term_name='Academic Year 2026-2027').first()
+        if not term_next:
+            term_next = AcademicTerm(
+                term_name='Academic Year 2026-2027',
+                start_date=date(2026, 8, 1),
+                end_date=date(2027, 5, 30),
+                is_current=False,
+                created_by=users['admin@university.edu'].id
+            )
+            db.session.add(term_next)
+            db.session.flush()
+
         # ---------------------------------------------------------
         # 5. GLOBAL MILESTONES (4 PHASES)
         # ---------------------------------------------------------
@@ -302,6 +692,11 @@ def seed_database(reset=True):
             {
                 'team_name': 'Team Agrotech Innovators',
                 'lead': users['student1@university.edu'],
+                'members': [
+                    users['ankit.kumar@university.edu'],
+                    users['akhilesh.yadav@university.edu'],
+                    users['aditya.garg@university.edu'],
+                ],
                 'guide': users['dr.verma@university.edu'],
                 'dept': 'Computer Science & Engineering',
                 'title': 'AI-Driven Crop Disease Detection & Advisory System (Krishi-Drishti)',
@@ -315,9 +710,30 @@ def seed_database(reset=True):
                 ]
             },
             {
-                'team_name': 'Team Kavach Mobility',
+                'team_name': 'Team GA03 (MCA)',
                 'lead': users['student1@university.edu'],
+                'members': [users['abhinav.mca@university.edu']],
                 'guide': users['dr.verma@university.edu'],
+                'dept': 'Master of Computer Applications (MCA)',
+                'title': 'SoftTrack: Institutional Academic Governance & Rubric Platform (PMS)',
+                'abstract': 'Role-based postgraduate project lifecycle, weighted NIRF/NBA rubric evaluation, and ABET accreditation dossier engine supporting MCA & Engineering cohorts.',
+                'objectives': '1. Enforce strict RBAC boundaries across Student, Faculty, and Admin portals.\n2. Automate normalized 4-tier weighted rubric grading & GradeBoundary resolution.\n3. Deliver live Chart.js telemetry and 1-click ABET/NBA CSV dossiers.',
+                'progress_milestones': 3, # 3/4 completed, M4 submitted under review
+                'scores': [
+                    [9.5, 9.0, 9.0, 9.5], # M1
+                    [9.0, 9.5, 9.0, 9.0], # M2
+                    [9.5, 9.5, 9.0, 9.0], # M3
+                ]
+            },
+            {
+                'team_name': 'Team Kavach Mobility',
+                'lead': users['aarini.goel@university.edu'],
+                'members': [
+                    users['adnan.khan@university.edu'],
+                    users['abhay.tyagi@university.edu'],
+                    users['akrity.gupta@university.edu'],
+                ],
+                'guide': users['saurabh.choudhary@university.edu'],
                 'dept': 'Information Technology',
                 'title': 'Kavach: Smart Highway Telemetry & Collision Prevention System',
                 'abstract': 'V2X cellular telemetry and ultrasonic radar sensor array integrating Kalman filters to prevent multi-vehicle highway pile-ups and automate SOS geolocation alerts.',
@@ -332,8 +748,12 @@ def seed_database(reset=True):
             },
             {
                 'team_name': 'Team AquaRobotics',
-                'lead': users['student1@university.edu'],
-                'guide': users['dr.verma@university.edu'],
+                'lead': users['alka.singh@university.edu'],
+                'members': [
+                    users['ankit.pathak@university.edu'],
+                    users['arya.jain@university.edu'],
+                ],
+                'guide': users['dr.sachin.malhotra@university.edu'],
                 'dept': 'Electronics & Robotics',
                 'title': 'Jal-Drishti: Autonomous River Water Quality Monitoring Drone',
                 'abstract': 'Autonomous aquatic drone catamaran equipped with multi-parameter sensor arrays (pH, Turbidity, Dissolved Oxygen) and LoRaWAN long-range telemetry for continuous Ganga basin pollution mapping.',
@@ -346,8 +766,13 @@ def seed_database(reset=True):
             },
             {
                 'team_name': 'Team UrjaGrid',
-                'lead': users['student1@university.edu'],
-                'guide': users['dr.verma@university.edu'],
+                'lead': users['anurag.dhiman@university.edu'],
+                'members': [
+                    users['aman.prajapati@university.edu'],
+                    users['aryan.chauhan@university.edu'],
+                    users['rohit.backlog@university.edu'],
+                ],
+                'guide': users['rabi.panda@university.edu'],
                 'dept': 'Computer Science & Engineering',
                 'title': 'Urja-Net: Decentralized Peer-to-Peer Solar Microgrid Trading',
                 'abstract': 'Smart-contract enabled microgrid market platform enabling rooftop solar prosumers to trade surplus kilowatt-hours securely with dynamic local algorithmic load balancing.',
@@ -359,8 +784,14 @@ def seed_database(reset=True):
             },
             {
                 'team_name': 'Team Swasthya Tech',
-                'lead': users['student1@university.edu'],
-                'guide': users['dr.verma@university.edu'],
+                'lead': users['aditya.jaiswal@university.edu'],
+                'members': [
+                    users['ayush.srivastava@university.edu'],
+                    users['ayush.bhardwaj@university.edu'],
+                    users['ashutosh.singh@university.edu'],
+                    users['akansha.devi@university.edu'],
+                ],
+                'guide': users['dr.amit.gupta@university.edu'],
                 'dept': 'Information Technology',
                 'title': 'Swasthya-AI: Deep Learning Diagnostic Scanner for Rural Health Kiosks',
                 'abstract': 'Affordable computer-vision medical kiosk for rapid screening of diabetic retinopathy and pulmonary radiography abnormalities in underserved rural clinics.',
@@ -374,6 +805,7 @@ def seed_database(reset=True):
         ]
 
         dept_map = {
+            'Master of Computer Applications (MCA)': 'MCA',
             'Computer Science & Engineering': 'CSE',
             'Information Technology': 'IT',
             'Electronics & Robotics': 'ECE'
@@ -393,8 +825,28 @@ def seed_database(reset=True):
                 db.session.flush()
 
                 # Add Lead Member
-                tm = TeamMember(team_id=team.id, user_id=pdata['lead'].id, role_in_team='Leader')
+                tm = TeamMember(
+                    team_id=team.id,
+                    user_id=pdata['lead'].id,
+                    student_name=pdata['lead'].full_name,
+                    student_email=pdata['lead'].email,
+                    roll_number=pdata['lead'].enrollment_number,
+                    role_in_team='Leader'
+                )
                 db.session.add(tm)
+
+                # Add Additional Team Members
+                for mem in pdata.get('members', []):
+                    if mem.id == pdata['lead'].id:
+                        continue
+                    db.session.add(TeamMember(
+                        team_id=team.id,
+                        user_id=mem.id,
+                        student_name=mem.full_name,
+                        student_email=mem.email,
+                        roll_number=mem.enrollment_number,
+                        role_in_team='Member'
+                    ))
 
             project = Project.query.filter_by(team_id=team.id).first()
             if not project:
@@ -502,6 +954,91 @@ def seed_database(reset=True):
             db.session.add(act)
             audit = AuditLog(user_id=uid, action=action, details=details, ip_address='127.0.0.1')
             db.session.add(audit)
+
+        # ---------------------------------------------------------
+        # 9. SAMPLE BACK PAPER RECORDS (4 STUDENTS ACROSS 4 DEPARTMENTS)
+        # ---------------------------------------------------------
+        from app.models.evaluation import BackPaperRecord
+        if not BackPaperRecord.query.first():
+            back_paper_seeds = [
+                {
+                    'email': 'rohit.backlog@university.edu',
+                    'dept_code': 'MCA',
+                    'faculty_email': 'dr.verma@university.edu',
+                    'subject_code': 'KCA-204',
+                    'subject_name': 'Operating Systems & Cloud Virtualization',
+                    'semester': 'Sem 2',
+                    'attempt_number': 1,
+                    'exam_date': date.today() + timedelta(days=14),
+                    'status': 'registered',
+                    'marks_obtained': None,
+                    'max_marks': 100.0,
+                    'remarks': 'Scheduled for Supplementary Re-Exam Session',
+                },
+                {
+                    'email': 'akhilesh.yadav@university.edu',
+                    'dept_code': 'CSE',
+                    'faculty_email': 'saurabh.choudhary@university.edu',
+                    'subject_code': 'KCS-402',
+                    'subject_name': 'Theory of Automata & Formal Languages',
+                    'semester': 'Sem 4',
+                    'attempt_number': 1,
+                    'exam_date': date.today() + timedelta(days=9),
+                    'status': 'admit_issued',
+                    'marks_obtained': None,
+                    'max_marks': 100.0,
+                    'remarks': 'Admit card verified and issued by Examination Cell',
+                },
+                {
+                    'email': 'adnan.khan@university.edu',
+                    'dept_code': 'IT',
+                    'faculty_email': 'dr.prashant.agrawal@university.edu',
+                    'subject_code': 'KIT-301',
+                    'subject_name': 'Computer Networks & Distributed Protocols',
+                    'semester': 'Sem 3',
+                    'attempt_number': 2,
+                    'exam_date': date.today() - timedelta(days=5),
+                    'status': 're_evaluated',
+                    'marks_obtained': 58.0,
+                    'max_marks': 100.0,
+                    'remarks': 'Answer script re-checked; moderation review pending',
+                },
+                {
+                    'email': 'ankit.pathak@university.edu',
+                    'dept_code': 'ECE',
+                    'faculty_email': 'dr.vipin.kumar@university.edu',
+                    'subject_code': 'KEC-403',
+                    'subject_name': 'Digital Signal Processing & Embedded Microcontrollers',
+                    'semester': 'Sem 4',
+                    'attempt_number': 1,
+                    'exam_date': date.today() - timedelta(days=18),
+                    'status': 'cleared',
+                    'marks_obtained': 72.0,
+                    'max_marks': 100.0,
+                    'remarks': 'Supplementary assessment passed and backlog cleared',
+                },
+            ]
+            for bp in back_paper_seeds:
+                stu = users.get(bp['email'])
+                fac = users.get(bp['faculty_email']) or users['dr.verma@university.edu']
+                dept_obj = depts.get(bp['dept_code'])
+                if stu and dept_obj:
+                    db.session.add(BackPaperRecord(
+                        student_id=stu.id,
+                        department_id=dept_obj.id,
+                        academic_term_id=term.id,
+                        faculty_id=fac.id,
+                        subject_code=bp['subject_code'],
+                        subject_name=bp['subject_name'],
+                        semester=bp['semester'],
+                        attempt_number=bp['attempt_number'],
+                        exam_date=bp['exam_date'],
+                        status=bp['status'],
+                        marks_obtained=bp['marks_obtained'],
+                        max_marks=bp['max_marks'],
+                        remarks=bp['remarks'],
+                        created_by=users['admin@university.edu'].id,
+                    ))
 
         # ---------------------------------------------------------
         # 9. GRADE BOUNDARIES & SYSTEM SETTINGS

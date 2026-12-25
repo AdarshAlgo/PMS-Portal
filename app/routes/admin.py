@@ -20,7 +20,7 @@ from app.utils.helpers import log_audit_event
 from app.models.user import User, Role
 from app.models.project import Project, Team, TeamMember, Department, AcademicTerm
 from app.models.milestone import Milestone, Submission, MilestoneDeadlineOverride
-from app.models.evaluation import RubricTemplate, RubricCriteria, EvaluationScore, GradeBoundary, ExternalJuryAssignment
+from app.models.evaluation import RubricTemplate, RubricCriteria, EvaluationScore, GradeBoundary, ExternalJuryAssignment, BackPaperRecord
 from app.models.feedback import AuditLog, ActivityLog, Notification, SystemSetting
 from app.services.evaluation_service import compute_weighted_score, assign_grade
 from app.services.milestone_service import calculate_project_progress
@@ -76,7 +76,9 @@ def dashboard():
             at_risk_count += 1
         dept_label = None
         if p.team and p.team.department:
-            dept_label = f"{p.team.department.name} ({p.team.department.code})"
+            dname = p.team.department.name
+            dcode = p.team.department.code
+            dept_label = dname if f"({dcode})" in dname else f"{dname} ({dcode})"
         else:
             dept_label = p.domain or 'Other'
         dept_counts_map[dept_label] = dept_counts_map.get(dept_label, 0) + 1
@@ -475,6 +477,11 @@ def delete_user(user_id):
         # Purge activity logs
         ActivityLog.query.filter_by(user_id=user.id).delete()
 
+        # Clean back paper records
+        BackPaperRecord.query.filter_by(student_id=user.id).delete()
+        BackPaperRecord.query.filter_by(faculty_id=user.id).update({'faculty_id': None})
+        BackPaperRecord.query.filter_by(created_by=user.id).update({'created_by': None})
+
         # Retain audit log history by nullifying user_id
         from app.models.feedback import AuditLog
         AuditLog.query.filter_by(user_id=user.id).update({'user_id': None})
@@ -562,7 +569,7 @@ def unblock_user(user_id):
 @admin_bp.route('/faculty-workload')
 def faculty_workload():
     """Faculty Workload Dashboard: track cohorts per guide and balance mentoring loads."""
-    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').all()
+    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').order_by(User.id.asc()).all()
     max_quota = int(SystemSetting.get('FACULTY_MAX_COHORTS', 5))
 
     workload_data = []
@@ -596,7 +603,7 @@ def faculty_workload():
 @admin_bp.route('/teams')
 def manage_teams():
     """Visual Cohort & Team Manager: view members, guides, reassign mentors."""
-    teams = Team.query.order_by(Team.created_at.desc()).all()
+    teams = Team.query.order_by(Team.id.asc()).all()
     faculties = User.query.join(Role).filter(Role.role_name == 'faculty', User.is_active == True).all()  # noqa: E712
     departments = Department.get_ordered()
     current_term = AcademicTerm.query.filter_by(is_current=True).first() or AcademicTerm.query.first()
@@ -615,7 +622,7 @@ def manage_teams():
 def reassign_team_guide(team_id):
     """Reassign a cohort to an alternate faculty guide."""
     team = Team.query.get_or_404(team_id)
-    new_guide_id = request.form.get('new_guide_id')
+    new_guide_id = request.form.get('new_guide_id') or request.form.get('guide_id')
 
     if not new_guide_id or not new_guide_id.isdigit():
         flash('Please select a valid faculty guide.', 'error')
@@ -657,7 +664,7 @@ def project_clearance():
     query = Project.query
     if status_filter != 'all':
         query = query.filter_by(status=status_filter)
-    projects = query.order_by(Project.created_at.desc()).all()
+    projects = query.order_by(Project.id.asc()).all()
 
     return render_template(
         'admin/project_clearance.html',
@@ -755,7 +762,8 @@ def manage_terms():
             return redirect(url_for('admin.manage_terms'))
 
     terms = AcademicTerm.query.order_by(AcademicTerm.start_date.desc()).all()
-    return render_template('admin/terms.html', terms=terms)
+    current_term = AcademicTerm.query.filter_by(is_current=True).first()
+    return render_template('admin/terms.html', terms=terms, current_term=current_term)
 
 
 @admin_bp.route('/milestones', methods=['GET', 'POST'])
@@ -1164,7 +1172,7 @@ def system_settings():
 @admin_bp.route('/permissions')
 def manage_permissions():
     """Dedicated Access Control & Permission Matrix."""
-    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').all()
+    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').order_by(User.id.asc()).all()
     students = User.query.join(Role).filter(Role.role_name == 'student').all()
     admins = User.query.join(Role).filter(Role.role_name == 'admin').all()
     fifteen_mins_ago = datetime.utcnow() - timedelta(minutes=15)
@@ -1212,5 +1220,193 @@ def update_permission(user_id):
 @admin_bp.route('/departments', methods=['GET', 'POST'])
 def manage_departments():
     departments = Department.get_ordered()
-    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').all()
+    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').order_by(User.id.asc()).all()
     return render_template('admin/departments.html', departments=departments, faculties=faculties)
+
+
+# ==============================================================================
+# 9. BACK PAPER & RE-EXAMINATION GOVERNANCE
+# ==============================================================================
+@admin_bp.route('/back-papers', methods=['GET'], endpoint='manage_back_papers')
+@log_activity('view_back_papers')
+def manage_back_papers():
+    """Admin-only registry for managing student back papers, re-evaluations, and clearances."""
+    BackPaperRecord.__table__.create(db.engine, checkfirst=True)
+    status_filter = (request.args.get('status') or 'all').strip().lower()
+
+    records_query = BackPaperRecord.query.order_by(BackPaperRecord.updated_at.desc(), BackPaperRecord.id.desc())
+    all_records = records_query.all()
+    records = [r for r in all_records if status_filter == 'all' or r.status == status_filter]
+
+    students = User.query.join(Role).filter(Role.role_name == 'student').order_by(User.first_name.asc()).all()
+    faculties = User.query.join(Role).filter(Role.role_name == 'faculty').order_by(User.id.asc()).all()
+    departments = Department.get_ordered()
+    terms = AcademicTerm.query.order_by(AcademicTerm.is_current.desc(), AcademicTerm.start_date.desc()).all()
+
+    summary = {
+        'total': len(all_records),
+        'pending': sum(1 for r in all_records if r.status in ('registered', 'admit_issued', 're_evaluated')),
+        'cleared': sum(1 for r in all_records if r.status == 'cleared'),
+        'detained': sum(1 for r in all_records if r.status == 'detained'),
+    }
+
+    return render_template(
+        'admin/back_papers.html',
+        records=records,
+        summary=summary,
+        students=students,
+        faculties=faculties,
+        departments=departments,
+        terms=terms,
+        status_filter=status_filter,
+    )
+
+
+@admin_bp.route('/back-papers/add', methods=['POST'], endpoint='add_back_paper')
+@log_activity('register_back_paper')
+def add_back_paper():
+    """Register a student back paper / re-examination record."""
+    BackPaperRecord.__table__.create(db.engine, checkfirst=True)
+    student_id = request.form.get('student_id', type=int)
+    subject_code = (request.form.get('subject_code') or '').strip().upper()
+    subject_name = (request.form.get('subject_name') or '').strip()
+    semester = (request.form.get('semester') or 'Sem 2').strip()
+    attempt_number = request.form.get('attempt_number', type=int) or 1
+    department_id = request.form.get('department_id', type=int)
+    academic_term_id = request.form.get('academic_term_id', type=int)
+    faculty_id = request.form.get('faculty_id', type=int)
+    exam_date_str = (request.form.get('exam_date') or '').strip()
+    remarks = (request.form.get('remarks') or '').strip()
+
+    if not student_id or not subject_code or not subject_name:
+        flash('Student, Subject Code, and Subject Name are required to register a back paper.', 'error')
+        return redirect(url_for('admin.manage_back_papers'))
+
+    student = User.query.get_or_404(student_id)
+    if not department_id and student.department_id:
+        department_id = student.department_id
+
+    parsed_date = None
+    if exam_date_str:
+        try:
+            parsed_date = datetime.strptime(exam_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            parsed_date = None
+
+    rec = BackPaperRecord(
+        student_id=student.id,
+        department_id=department_id,
+        academic_term_id=academic_term_id,
+        faculty_id=faculty_id,
+        subject_code=subject_code,
+        subject_name=subject_name,
+        semester=semester,
+        attempt_number=max(1, attempt_number),
+        exam_date=parsed_date,
+        status='registered',
+        remarks=remarks or None,
+        created_by=current_user.id,
+    )
+    db.session.add(rec)
+    db.session.flush()
+
+    db.session.add(Notification(
+        user_id=student.id,
+        title=f'Back Paper Registered: {subject_code}',
+        message=f'Admin registered {subject_code} ({subject_name}, {semester} • Attempt #{rec.attempt_number}) for re-examination.',
+        notification_type='milestone',
+        related_entity_type='back_paper',
+        related_entity_id=rec.id,
+    ))
+    db.session.commit()
+
+    log_audit_event(
+        user_id=current_user.id,
+        action='register_back_paper',
+        entity_type='back_paper',
+        entity_id=rec.id,
+        details={'student_id': student.id, 'subject_code': subject_code, 'attempt': rec.attempt_number},
+    )
+    flash(f'Back paper {subject_code} registered for {student.full_name}.', 'success')
+    return redirect(url_for('admin.manage_back_papers'))
+
+
+@admin_bp.route('/back-papers/<int:record_id>/update', methods=['POST'], endpoint='update_back_paper')
+@log_activity('update_back_paper')
+def update_back_paper(record_id):
+    """Update status, marks, evaluator, exam schedule, or remarks for a back paper record."""
+    rec = BackPaperRecord.query.get_or_404(record_id)
+    new_status = (request.form.get('status') or rec.status).strip().lower()
+    if new_status not in ('registered', 'admit_issued', 're_evaluated', 'cleared', 'detained'):
+        new_status = rec.status
+
+    marks_raw = (request.form.get('marks_obtained') or '').strip()
+    max_raw = (request.form.get('max_marks') or '').strip()
+    attempt_num = request.form.get('attempt_number', type=int)
+    faculty_id = request.form.get('faculty_id', type=int)
+    exam_date_str = (request.form.get('exam_date') or '').strip()
+    remarks = (request.form.get('remarks') or '').strip()
+
+    rec.status = new_status
+    if marks_raw != '':
+        try:
+            rec.marks_obtained = float(marks_raw)
+        except ValueError:
+            pass
+    if max_raw != '':
+        try:
+            rec.max_marks = max(1.0, float(max_raw))
+        except ValueError:
+            pass
+    if attempt_num and attempt_num >= 1:
+        rec.attempt_number = attempt_num
+    rec.faculty_id = faculty_id or None
+    if exam_date_str:
+        try:
+            rec.exam_date = datetime.strptime(exam_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            pass
+    if remarks:
+        rec.remarks = remarks
+
+    if new_status in ('admit_issued', 'cleared', 'detained'):
+        db.session.add(Notification(
+            user_id=rec.student_id,
+            title=f'Back Paper Update: {rec.subject_code}',
+            message=f'Your back paper status for {rec.subject_code} ({rec.subject_name}) is now: {new_status.replace("_", " ").upper()}.',
+            notification_type='evaluation',
+            related_entity_type='back_paper',
+            related_entity_id=rec.id,
+        ))
+    db.session.commit()
+
+    log_audit_event(
+        user_id=current_user.id,
+        action='update_back_paper',
+        entity_type='back_paper',
+        entity_id=rec.id,
+        details={'status': rec.status, 'marks_obtained': rec.marks_obtained, 'attempt': rec.attempt_number},
+    )
+    flash(f'Updated back paper {rec.subject_code} ({rec.status.replace("_", " ").title()}).', 'success')
+    return redirect(url_for('admin.manage_back_papers'))
+
+
+@admin_bp.route('/back-papers/<int:record_id>/delete', methods=['POST'], endpoint='delete_back_paper')
+@log_activity('delete_back_paper')
+def delete_back_paper(record_id):
+    """Remove a back paper record from the registry."""
+    rec = BackPaperRecord.query.get_or_404(record_id)
+    code = rec.subject_code
+    student_id = rec.student_id
+    db.session.delete(rec)
+    db.session.commit()
+
+    log_audit_event(
+        user_id=current_user.id,
+        action='delete_back_paper',
+        entity_type='back_paper',
+        entity_id=record_id,
+        details={'student_id': student_id, 'subject_code': code},
+    )
+    flash(f'Back paper record {code} removed.', 'info')
+    return redirect(url_for('admin.manage_back_papers'))

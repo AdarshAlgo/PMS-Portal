@@ -117,9 +117,17 @@ def create_app(config_name='development'):
             )
         return dict(is_admin=False, is_faculty=False, is_student=False)
 
-    # Ensure MCA department exists in the database
+    # Ensure database schema (including new governance tables/columns) & MCA department exist
     with app.app_context():
         try:
+            db.create_all()
+            from sqlalchemy import inspect, text
+            inspector = inspect(db.engine)
+            if 'users' in inspector.get_table_names():
+                cols = {c['name'] for c in inspector.get_columns('users')}
+                if 'designation' not in cols:
+                    db.session.execute(text('ALTER TABLE users ADD COLUMN designation VARCHAR(100)'))
+                    db.session.commit()
             from app.models.project import Department
             mca = Department.query.filter_by(code='MCA').first()
             if not mca:

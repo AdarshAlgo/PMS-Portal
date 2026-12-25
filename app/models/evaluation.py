@@ -74,3 +74,30 @@ class ExternalJuryAssignment(db.Model):
 
     team = db.relationship('Team', backref='jury_assignments')
     granter = db.relationship('User', foreign_keys=[assigned_by])
+
+
+class BackPaperRecord(db.Model):
+    __tablename__ = 'back_paper_records'
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=True)
+    academic_term_id = db.Column(db.Integer, db.ForeignKey('academic_terms.id'), nullable=True)
+    faculty_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    subject_code = db.Column(db.String(40), nullable=False)
+    subject_name = db.Column(db.String(150), nullable=False)
+    semester = db.Column(db.String(30), default='Sem 2')
+    attempt_number = db.Column(db.Integer, default=1)
+    exam_date = db.Column(db.Date, nullable=True)
+    status = db.Column(db.String(30), default='registered')  # 'registered', 'admit_issued', 're_evaluated', 'cleared', 'detained'
+    marks_obtained = db.Column(db.Float, nullable=True)
+    max_marks = db.Column(db.Float, default=100.0)
+    remarks = db.Column(db.Text)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    student = db.relationship('User', foreign_keys=[student_id], backref='back_papers')
+    department = db.relationship('Department', foreign_keys=[department_id])
+    academic_term = db.relationship('AcademicTerm', foreign_keys=[academic_term_id])
+    faculty_evaluator = db.relationship('User', foreign_keys=[faculty_id])
+    creator = db.relationship('User', foreign_keys=[created_by])
