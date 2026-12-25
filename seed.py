@@ -307,10 +307,11 @@ def seed_database(reset=True):
                 'title': 'AI-Driven Crop Disease Detection & Advisory System (Krishi-Drishti)',
                 'abstract': 'Deep learning edge-computing system utilizing lightweight CNN architectures (MobileNetV3) deployed on low-power devices for real-time foliar pathology identification in rural Indian farms.',
                 'objectives': '1. Train CNN on 54,000 foliar pathology images.\n2. Achieve >94% validation accuracy.\n3. Build low-latency Flask REST API for edge inference.',
-                'progress_milestones': 2, # 2/4 completed (M1 & M2 approved, M3 open for submission)
+                'progress_milestones': 3, # 3/4 completed (M1, M2 & M3 approved -> 64.3%, M4 open for final submission)
                 'scores': [
                     [9.5, 9.0, 9.5, 9.0], # M1
                     [9.0, 9.5, 9.0, 9.5], # M2
+                    [9.5, 9.0, 8.5, 9.0], # M3
                 ]
             },
             {

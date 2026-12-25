@@ -104,24 +104,24 @@ def run_full_system_verification():
         initial_progress = calculate_project_progress(1)
         log_test("DATABASE", "Initial Project Progress Query", True, f"Initial progress: {initial_progress:.1f}%")
 
-    # Student submits Milestone 3: "Implementation & Prototype"
-    m3_res = client.get('/student/submit/3')
-    log_test("STUDENT", "Load Milestone 3 Submit Form", m3_res.status_code == 200, "Submission form rendered with description & URL inputs")
+    # Student submits Milestone 4: "Final Defense (ABET)"
+    m4_res = client.get('/student/submit/4')
+    log_test("STUDENT", "Load Milestone 4 Submit Form", m4_res.status_code == 200, "Submission form rendered with description & URL inputs")
 
     submission_data = {
-        'submission_text': 'Completed CNN model training on 54,000 leaf images reaching 94.2% test accuracy. Built Flask inference API and prototype UI.',
-        'document_url': 'https://drive.google.com/sample-m3-prototype-report.pdf',
-        'repository_url': 'https://github.com/tech-innovators/crop-disease-detection/tree/prototype-v1'
+        'submission_text': 'Completed CNN model training on 54,000 leaf images reaching 94.2% test accuracy. Built Flask inference API and final ABET defense dossier.',
+        'document_url': 'https://drive.google.com/sample-m4-final-defense.pdf',
+        'repository_url': 'https://github.com/tech-innovators/crop-disease-detection/tree/release-v1'
     }
-    submit_res = client.post('/student/submit/3', data=submission_data, follow_redirects=True)
-    log_test("STUDENT", "Post Milestone 3 Deliverable", submit_res.status_code == 200, "Submitted successfully and redirected to dashboard")
+    submit_res = client.post('/student/submit/4', data=submission_data, follow_redirects=True)
+    log_test("STUDENT", "Post Milestone 4 Deliverable", submit_res.status_code == 200, "Submitted successfully and redirected to dashboard")
 
     # Verify Submission stored in Database
     with app.app_context():
-        sub3 = Submission.query.filter_by(project_id=1, milestone_id=3).first()
-        sub3_valid = sub3 is not None and sub3.status in ('submitted', 'approved') and sub3.document_url == submission_data['document_url']
-        log_test("DATABASE", "Submission Record Persistence", sub3_valid, f"Status: {sub3.status if sub3 else 'None'}, ID: {sub3.id if sub3 else 'None'}")
-        sub3_id = sub3.id if sub3 else None
+        sub4 = Submission.query.filter_by(project_id=1, milestone_id=4).first()
+        sub4_valid = sub4 is not None and sub4.status in ('submitted', 'approved') and sub4.document_url == submission_data['document_url']
+        log_test("DATABASE", "Submission Record Persistence", sub4_valid, f"Status: {sub4.status if sub4 else 'None'}, ID: {sub4.id if sub4 else 'None'}")
+        sub4_id = sub4.id if sub4 else None
 
     client.get('/auth/logout')
 
@@ -137,8 +137,8 @@ def run_full_system_verification():
     res_team = client.get('/faculty/team/1')
     log_test("FACULTY", "Team Detail Page", res_team.status_code == 200, "All milestones and team submissions loaded")
 
-    # Load Rubric Evaluation Page for Milestone 3
-    res_eval_page = client.get(f'/faculty/evaluate/{sub3_id}')
+    # Load Rubric Evaluation Page for Milestone 4
+    res_eval_page = client.get(f'/faculty/evaluate/{sub4_id}')
     has_rubric_form = b'Rubric Evaluation' in res_eval_page.data and b'marks_' in res_eval_page.data
     log_test("FACULTY", "Rubric Evaluation Page Load", res_eval_page.status_code == 200 and has_rubric_form, "Interactive scoring matrix & real-time JS calculator ready")
 
@@ -157,14 +157,14 @@ def run_full_system_verification():
         'marks_4': '9.0',
         'remarks_4': 'Working prototype demo verified.',
         'status': 'approved',
-        'overall_feedback': 'Outstanding progress! Prototype meets all criteria for Milestone 3. Proceed to final presentation.'
+        'overall_feedback': 'Outstanding progress! Final deliverable meets all criteria for Milestone 4.'
     }
-    eval_submit_res = client.post(f'/faculty/evaluate/{sub3_id}', data=eval_post_data, follow_redirects=True)
+    eval_submit_res = client.post(f'/faculty/evaluate/{sub4_id}', data=eval_post_data, follow_redirects=True)
     log_test("FACULTY", "Submit Rubric Evaluation Scores", eval_submit_res.status_code == 200, "Evaluation processed and saved")
 
     # Verify Evaluated Scores & Weighted Algorithm in Database
     with app.app_context():
-        score_summary = compute_weighted_score(sub3_id)
+        score_summary = compute_weighted_score(sub4_id)
         # Expected:
         # Crit 1: (9.5/10) * 25 = 23.75
         # Crit 2: (9.0/10) * 40 = 36.00
@@ -178,16 +178,16 @@ def run_full_system_verification():
                  f"Obtained: {score_summary['total_obtained']}/40, Pct: {score_summary['percentage']:.1f}%, Weighted Total: {score_summary['weighted_total']:.2f}, Grade: {score_summary['grade']}")
 
         # Verify Submission status changed to approved
-        sub3_refreshed = db.session.get(Submission, sub3_id)
-        status_updated = sub3_refreshed.status == 'approved'
-        log_test("DATABASE", "Submission Status Transition", status_updated, f"New Status: {sub3_refreshed.status}")
+        sub4_refreshed = db.session.get(Submission, sub4_id)
+        status_updated = sub4_refreshed.status == 'approved'
+        log_test("DATABASE", "Submission Status Transition", status_updated, f"New Status: {sub4_refreshed.status}")
 
         # Verify Feedback Log was created
-        flog = FeedbackLog.query.filter_by(submission_id=sub3_id).first()
+        flog = FeedbackLog.query.filter_by(submission_id=sub4_id).first()
         log_test("DATABASE", "Feedback Audit Log Persistence", flog is not None, f"Logged: '{flog.content[:60]}...'")
 
         # Verify Notification generated for student
-        notif = Notification.query.filter_by(user_id=sub3.submitted_by, related_entity_id=sub3_id).first()
+        notif = Notification.query.filter_by(user_id=sub4.submitted_by, related_entity_id=sub4_id).first()
         log_test("DATABASE", "Student Notification Generated", notif is not None, f"Title: '{notif.title if notif else 'None'}'")
 
     client.get('/auth/logout')
