@@ -6,7 +6,7 @@ progress telemetry, and rubric feedback inspection.
 """
 
 from datetime import datetime, timedelta
-from flask import Blueprint, render_template, request, flash, redirect, url_for, jsonify, current_app
+from flask import Blueprint, render_template, request, flash, redirect, url_for, jsonify, current_app, session
 from flask_login import login_required, current_user
 
 from app.extensions import db
@@ -25,14 +25,48 @@ from app.services.evaluation_service import compute_weighted_score
 student_bp = Blueprint('student', __name__, url_prefix='/student')
 
 
+def _get_student_projects():
+    """Return all (team, project) pairs the current student belongs to, ordered by project id."""
+    memberships = TeamMember.query.filter_by(user_id=current_user.id).order_by(TeamMember.id.asc()).all()
+    pairs = []
+    seen_team_ids = set()
+    for m in memberships:
+        if m.team_id in seen_team_ids:
+            continue
+        seen_team_ids.add(m.team_id)
+        team = db.session.get(Team, m.team_id)
+        if not team:
+            continue
+        project = Project.query.filter_by(team_id=team.id).first()
+        if project:
+            pairs.append((team, project))
+    return pairs
+
+
 def _get_student_project():
     """Helper to retrieve the current student's active project via team membership."""
-    membership = TeamMember.query.filter_by(user_id=current_user.id).first()
-    if not membership:
-        return None, None
-    team = Team.query.get(membership.team_id)
-    project = Project.query.filter_by(team_id=team.id).first() if team else None
-    return team, project
+    pairs = _get_student_projects()
+    if not pairs:
+        membership = TeamMember.query.filter_by(user_id=current_user.id).order_by(TeamMember.id.asc()).first()
+        if not membership:
+            return None, None
+        team = db.session.get(Team, membership.team_id)
+        return team, None
+
+    req_pid = request.args.get('project_id', type=int)
+    if req_pid:
+        for team, project in pairs:
+            if project.id == req_pid:
+                session['active_student_project_id'] = project.id
+                return team, project
+
+    sess_pid = session.get('active_student_project_id')
+    if sess_pid:
+        for team, project in pairs:
+            if project.id == sess_pid:
+                return team, project
+
+    return pairs[0]
 
 
 @student_bp.before_request
@@ -112,10 +146,13 @@ def dashboard():
                 FeedbackLog.is_private == False  # noqa: E712
             ).order_by(FeedbackLog.created_at.desc()).limit(6).all()
 
+    student_projects = [p for _, p in _get_student_projects()]
+
     return render_template(
         'student/dashboard.html',
         team=team,
         project=project,
+        student_projects=student_projects,
         milestones_data=milestones_data,
         progress=progress,
         upcoming_deadlines=upcoming_deadlines,
@@ -127,12 +164,7 @@ def dashboard():
 @log_activity('register_project')
 def register_project():
     """Register a new project — dynamic team creation, mentor selection, and member addition."""
-    team, project = _get_student_project()
-    if project:
-        flash('You already have a registered project. You can inspect or update it from your dashboard.', 'info')
-        return redirect(url_for('student.dashboard'))
-
-    faculties = User.query.join(Role).filter(Role.role_name == 'faculty', User.is_active == True).all()  # noqa: E712
+    faculties = User.query.join(Role).filter(Role.role_name == 'faculty', User.is_active == True).order_by(User.id.asc()).all()  # noqa: E712
     departments = Department.get_ordered()
     current_term = AcademicTerm.query.filter_by(is_current=True).first() or AcademicTerm.query.first()
 
@@ -224,6 +256,7 @@ def register_project():
         )
         db.session.add(new_project)
         db.session.commit()
+        session['active_student_project_id'] = new_project.id
 
         # Dispatch notification to selected faculty guide
         if guide_user_id:

@@ -8,16 +8,26 @@
         <div class="flex items-center space-x-2">
             <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Student Capstone Portal</h2>
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                Adarsh Katiyar &bull; Lead Scholar
+                {{ current_user.full_name }} &bull; {{ 'Lead Scholar' if team and team.leader and team.leader.user_id == current_user.id else 'Research Scholar' }}
             </span>
         </div>
         <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Track milestone deadlines, upload deliverables, and inspect faculty rubric scoring.</p>
     </div>
-    {% if not project %}
-    <a href="{{ url_for('student.register_project') }}" class="btn-shimmer px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all flex items-center active:scale-[0.98]">
-        <i class="fas fa-plus mr-1.5"></i> Register Project
-    </a>
-    {% endif %}
+    <div class="flex flex-wrap items-center gap-2">
+        {% if student_projects and student_projects|length > 1 %}
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            {% for sp in student_projects %}
+            <a href="{{ url_for('student.dashboard', project_id=sp.id) }}"
+               class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all {% if project and sp.id == project.id %}bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs{% else %}text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
+                {{ sp.team.team_name if sp.team else sp.title[:22] }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <a href="{{ url_for('student.register_project') }}" class="btn-shimmer px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all flex items-center active:scale-[0.98]">
+            <i class="fas fa-plus mr-1.5"></i> Register Project
+        </a>
+    </div>
 </div>
 
 <!-- Alert for Upcoming Deadlines -->
